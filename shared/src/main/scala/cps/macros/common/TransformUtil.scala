@@ -239,7 +239,9 @@ object TransformUtil:
     *   - true: the type, with which a term is transformed. A literal type or `this.type` is widened (`true | false` with expected
     *     `Boolean` is `Boolean`), unless `expected` requires it: it conforms to `expected`, its widening does not. Then the term is
     *     transformed with `expected` itself (`"b"` with expected `"a" | "b"`): with an invariant `F`, `F["b"]` does not conform to
-    *     `F["a" | "b"]`, and a cast would be an additional `map` (#177). (A union of literal types can be written by the user:
+    *     `F["a" | "b"]`, and a cast would be an additional `map` (#177). When `expected` refers to the parameters of a method
+    *     (the type of a dependent parameter, `def f(x: AnyRef, y: x.type | "a")`) or has singleton types of terms
+    *     (`"a" | x.type`), it is not the type of a transformed term: the literal type itself is kept. (A union of literal types can be written by the user:
     *     `val t: "a" | "b" = { await(f); "b" }`, and Quotes does not show, whether a union is soft; `this.type` can be the result
     *     type, #166.)
     *   - false: the type of a tree, which was built with type `tp` (as the type arguments of `map` / `flatMap`): literal types and
@@ -254,18 +256,46 @@ object TransformUtil:
     // the type of a kept literal or `this.type` `t`
     def kept(t: TypeRepr): Option[TypeRepr] =
       if (!widenLiterals) then Some(t)
-      else expected.filter(e => t <:< e && !(tp.widen <:< e))
+      else expected.filter(e => t <:< e && !(tp.widen <:< e)).map(e => if (usableAsTermType(e)) then e else t)
+    // not with singleton types of terms (`"a" | x.type`: transformed terms do not keep them) or with references to parameters
+    def usableAsTermType(e: TypeRepr): Boolean =
+      veryWiden(e, widenLiterals = false) <:< e && !hasFreeParamRefs(e)
     tp match
       case OrType(lhs, rhs) =>
         val nLhs = veryWiden(lhs, expected, widenLiterals)
         val nRhs = veryWiden(rhs, expected, widenLiterals)
         if (nLhs =:= nRhs) then nLhs
         else OrType(nLhs, nRhs)
-      case ConstantType(_) | ThisType(_) if kept(tp).isDefined => kept(tp).get
+      case ConstantType(_) | ThisType(_) => kept(tp).getOrElse(tp.widen)
       case other =>
         tp.widenTermRefByName match
-          case declared @ (ConstantType(_) | ThisType(_)) if kept(declared).isDefined => kept(declared).get
-          case _                                                                      => tp.widen
+          case declared @ (ConstantType(_) | ThisType(_)) => kept(declared).getOrElse(tp.widen)
+          case _                                          => tp.widen
+
+  /** `tp` refers to the parameters of a method or of a type lambda, which is not a part of `tp`: as the type of a parameter, which
+    * depends on the other parameters of its method (`y: x.type | "a"` in `def f(x: AnyRef, y: x.type | "a")`).
+    */
+  def hasFreeParamRefs(using Quotes)(tp: quotes.reflect.TypeRepr): Boolean =
+    import quotes.reflect._
+    def check(t: TypeRepr, bound: List[TypeRepr]): Boolean =
+      def in(x: TypeRepr): Boolean = check(x, bound)
+      t match
+        case ParamRef(binder, _)              => !bound.exists(_ == binder)
+        case l: LambdaType                    => (l.resType :: l.paramTypes).exists(check(_, l :: bound))
+        case OrType(lhs, rhs)                 => in(lhs) || in(rhs)
+        case AndType(lhs, rhs)                => in(lhs) || in(rhs)
+        case AppliedType(tycon, args)         => in(tycon) || args.exists(in)
+        case AnnotatedType(underlying, _)     => in(underlying)
+        case ByNameType(underlying)           => in(underlying)
+        case Refinement(parent, _, info)      => in(parent) || in(info)
+        case TypeBounds(lo, hi)               => in(lo) || in(hi)
+        case MatchType(bound0, scrut, cases)  => in(bound0) || in(scrut) || cases.exists(in)
+        case MatchCase(pattern, rhs)          => in(pattern) || in(rhs)
+        case SuperType(thistpe, supertpe)     => in(thistpe) || in(supertpe)
+        case TermRef(qual, _)                 => in(qual)
+        case TypeRef(qual, _)                 => in(qual)
+        case _                                => false
+    check(tp, Nil)
 
   /** The error for a term, which is expected to have singleton types of terms (`x.type | y.type`): the transformed term does not keep
     * them (https://github.com/dotty-cps-async/dotty-cps-async/issues/179).

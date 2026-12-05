@@ -500,6 +500,30 @@ class TestLiteralTypes {
       )
   }
 
+  def dependentParam(x: AnyRef, y: x.type | "a"): String = y.toString
+
+  // the type of a dependent parameter is not the type of its argument (review of #186)
+  def dependentParamLiteralArg[F[_]: CpsMonad](r: () => F[Int], o: AnyRef): F[String] = async[F] {
+    dependentParam(o, { await(r()); "a" })
+  }
+
+  // the parameter type has a singleton type of a term (review of #186)
+  def termSingletonParamLiteralArg[F[_]: CpsMonad](r: () => F[Int]): F[String] =
+    val x: String = "x"
+    def f(y: "a" | x.type): String = y
+    async[F] {
+      f({ await(r()); "a" })
+    }
+
+  @Test def testLiteralArgOfDependentParamInGenericMonad() = {
+    val r = () => Future.successful(1)
+    val c = for {
+      a <- dependentParamLiteralArg[Future](r, "o")
+      b <- termSingletonParamLiteralArg[Future](r)
+    } yield (a, b)
+    FutureCompleter(c.map(v => assert(v == ("a", "a"), s"v=$v")))
+  }
+
   @Test def testLambdaAndByNameLiteralResultsInInvariantMonad() = {
     val c: PureEffect[(List["a" | "b"], "a" | "b")] = async[PureEffect] {
       val a = List(1, 2).map[("a" | "b")](x => if (await(PureEffect.pure(x)) > 1) "a" else "b")
