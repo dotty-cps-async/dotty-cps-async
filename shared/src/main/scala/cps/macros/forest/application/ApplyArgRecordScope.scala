@@ -394,7 +394,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
             case ApplicationShiftType.CPS_RUNTIME_AWAIT => idmt
             case ApplicationShiftType.CPS_DEFERR_TO_PLUGIN =>
               throw MacroError("Internal error: with CPS_DEFERR_TO_PLUGIN we should not call shiftedArgExpr ", term.asExpr)
-          createAsyncLambda(mt, params, shiftType, Symbol.spliceOwner)
+          createAsyncLambda(mt, resType, params, shiftType, Symbol.spliceOwner)
         case ft @ AppliedType(tp, tparams) =>
           if (ft.isFunctionType) {
             // val paramTypes = tparams.dropRight(1).map(typeOrBoundsToType(_,false))
@@ -407,7 +407,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
                 MethodType(paramNames)(_ => paramTypes, _ => resType)
               case ApplicationShiftType.CPS_DEFERR_TO_PLUGIN =>
                 throw MacroError("Internal error: with CPS_DEFERR_TO_PLUGIN we should not call shiftedArgExpr ", term.asExpr)
-            createAsyncLambda(mt, params, shiftType, Symbol.spliceOwner)
+            createAsyncLambda(mt, resType, params, shiftType, Symbol.spliceOwner)
           } else if (tp <:< partialFunctionType) {
             val (tIn, tOut) = tparams match
               case tIn :: tOut :: Nil => (tIn, tOut)
@@ -490,8 +490,23 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
       val lambda = Lambda(Symbol.spliceOwner, mt, (owner, args) => changeArgs(params, args, nMatch, owner))
       TransformUtil.withClosureType(lambda, partialFunctionType.appliedTo(List(from, resType)))
 
-    private def createAsyncLambda(mt: MethodType, params: List[ValDef], shiftType: ApplicationShiftType, owner: Symbol): Term =
-      val transformedBody = cpsBody.transformed
+    /** @param resType
+      *   the result type of the original lambda. A sync body (of a lambda, which is shifted because of the other arguments) is
+      *   cast to it before it is put into the monad: its own type can be narrower (`"a"` for `"a" | "b"`, #177), and `F` can be
+      *   invariant.
+      */
+    private def createAsyncLambda(
+        mt: MethodType,
+        resType: TypeRepr,
+        params: List[ValDef],
+        shiftType: ApplicationShiftType,
+        owner: Symbol
+    ): Term =
+      val typedBody =
+        if (!cpsBody.isAsync && !TransformUtil.hasFreeParamRefs(resType)) then
+          cpsBody.castOtpe(TransformUtil.veryWiden(resType, widenLiterals = false))
+        else cpsBody
+      val transformedBody = typedBody.transformed
       val nBody = shiftType match
         case ApplicationShiftType.CPS_ONLY => transformedBody
         case ApplicationShiftType.CPS_RUNTIME_AWAIT =>
@@ -533,7 +548,9 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
       index: Int,
       cpsTree: CpsTree,
       optShiftType: Option[ApplicationShiftType],
-      optRuntimeAwait: Option[Term]
+      optRuntimeAwait: Option[Term],
+      // the type, with which the argument is transformed (`TransformUtil.veryWiden` with the type of the parameter as expected)
+      argType: TypeRepr
   ) extends ApplyArgRecord {
 
     def deferredArg(existsAsync: Boolean): Term = term
@@ -542,18 +559,20 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
       optShiftType match
         case None => term
         case Some(shiftType) =>
-          // the type, with which the argument was transformed (it keeps a literal type, required by the parameter, #177)
-          val argType = TransformUtil.veryWiden(cpsTree.otpe, widenLiterals = false)
+          // A sync argument is cast to the type, with which it is transformed, before it is put into the monad: it keeps a
+          // literal type, required by the parameter, and does not keep singleton types of terms (#177)
+          val typedTree = if (!cpsTree.isAsync) then cpsTree.castOtpe(argType) else cpsTree
+          val shiftedArgType = TransformUtil.veryWiden(typedTree.otpe, widenLiterals = false)
           val rType = shiftType match
-            case ApplicationShiftType.CPS_ONLY             => TypeRepr.of[F].appliedTo(List(argType))
-            case ApplicationShiftType.CPS_RUNTIME_AWAIT    => argType
-            case ApplicationShiftType.CPS_DEFERR_TO_PLUGIN => argType
+            case ApplicationShiftType.CPS_ONLY             => TypeRepr.of[F].appliedTo(List(shiftedArgType))
+            case ApplicationShiftType.CPS_RUNTIME_AWAIT    => shiftedArgType
+            case ApplicationShiftType.CPS_DEFERR_TO_PLUGIN => shiftedArgType
           val mt = MethodType(List())(_ => List(), _ => rType)
           Lambda(
             Symbol.spliceOwner,
             mt,
             (owner, args) =>
-              val transformedBody = cpsTree.transformed
+              val transformedBody = typedTree.transformed
               val nBody = shiftType match
                 case ApplicationShiftType.CPS_ONLY => transformedBody
                 case ApplicationShiftType.CPS_RUNTIME_AWAIT =>

@@ -170,7 +170,7 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
       // the classification of a sync argument (see `termIsNoOrderDepended`), computed once
       lazy val syncPurity: Option[QualifierPurity] =
         if (termCpsTree.isAsync) then None else Some(QualifierPurity.of(using qctx)(t))
-      if (paramsDescriptor.isByName(acc.paramIndex)) acc.advance(ApplyArgByNameRecord(t, acc.posIndex, termCpsTree, None, None))
+      if (paramsDescriptor.isByName(acc.paramIndex)) acc.advance(ApplyArgByNameRecord(t, acc.posIndex, termCpsTree, None, None, TransformUtil.veryWiden(t.tpe, expectedType)))
       else if (syncPurity.contains(QualifierPurity.PurePath)) then
         if (!termCpsTree.isChanged) then
           val nullChecks = QualifierPurity.nullChecks(using qctx)(t)

@@ -205,7 +205,8 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
     def applyAwait(newOtpe: TypeRepr): CpsTree =
       origin match
         case t: Term =>
-          AwaitSyncCpsTree(owner, t, newOtpe.widen)
+          // `t` is `F[newOtpe]`: a literal type or `this.type` is kept in it
+          AwaitSyncCpsTree(owner, t, TransformUtil.veryWiden(newOtpe, widenLiterals = false))
         case s =>
           BlockCpsTree(owner, Queue(s), CpsTree.empty.applyAwait(newOtpe))
 

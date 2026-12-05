@@ -524,6 +524,50 @@ class TestLiteralTypes {
     FutureCompleter(c.map(v => assert(v == ("a", "a"), s"v=$v")))
   }
 
+  def lit(i: Int): "a" = "a"
+
+  // a method call with a literal result type as the body of a lambda and as a by-name argument (review of #186)
+  def callsWithLiteralResult[F[_]: CpsMonad](r: () => F[Int], o: Option["a"]): F[(List["a"], "a")] = async[F] {
+    val a = List(1, 2).map["a"](x => lit(await(r())))
+    val b: "a" = o.getOrElse(lit(await(r())))
+    (a, b)
+  }
+
+  // a sync by-name argument or lambda in a shifted call: it is put into the monad with the type of the parameter (review of #186)
+  def syncArgsOfShiftedCalls[F[_]: CpsMonad](r: () => F[Int], o: Option[Int], c: Boolean): F[("a" | "b", "a" | "b", Int)] =
+    val x = 1
+    val y = 2
+    async[F] {
+      val a: "a" | "b" = o.fold[("a" | "b")]("a")(v => { await(r()); "b" })
+      val b: "a" | "b" = o.fold[("a" | "b")]({ await(r()); "a" })(v => "b")
+      val d = o.fold(if (c) x else y)(v => await(r()) + v)
+      (a, b, d)
+    }
+
+  @Test def testCallsAndSyncArgsOfShiftedCallsInGenericMonad() = {
+    val r = () => Future.successful(1)
+    val c = for {
+      a <- callsWithLiteralResult[Future](r, None)
+      b <- syncArgsOfShiftedCalls[Future](r, Some(5), true)
+      d <- syncArgsOfShiftedCalls[Future](r, None, false)
+    } yield (a, b, d)
+    FutureCompleter(
+      c.map(v => assert(v == ((List("a", "a"), "a"), ("b", "b", 6), ("a", "a", 2)), s"v=$v"))
+    )
+  }
+
+  // a changed sync lambda keeps its declared result type (review of #186)
+  def changedSyncLambdaLiteralResult[F[_]: CpsMonad](r: () => F[Int]): F[(String, Int)] = async[F] {
+    val f: Int => "a" = x => { val q = async[F] { await(r()) + x }; "a" }
+    val n = await(r())
+    (f(1), n)
+  }
+
+  @Test def testChangedSyncLambdaLiteralResultInGenericMonad() = {
+    val c = changedSyncLambdaLiteralResult[Future](() => Future.successful(1))
+    FutureCompleter(c.map(v => assert(v == ("a", 1), s"v=$v")))
+  }
+
   @Test def testLambdaAndByNameLiteralResultsInInvariantMonad() = {
     val c: PureEffect[(List["a" | "b"], "a" | "b")] = async[PureEffect] {
       val a = List(1, 2).map[("a" | "b")](x => if (await(PureEffect.pure(x)) > 1) "a" else "b")

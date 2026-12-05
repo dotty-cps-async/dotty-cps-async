@@ -1315,7 +1315,10 @@ trait ApplyTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
         case Some(cpsDirectArg) =>
           wrapCallIntoCpsDirect(origin, cpsDirectArg, shifted)(owner)
         case None =>
-          CpsTree.impure(owner, shifted, origin.tpe)
+          // the type arguments of the shifted call keep a literal type or `this.type` (`getOrElse[F, "a"]`: `F["a"]`, #177)
+          val kept = TransformUtil.veryWiden(origin.tpe, widenLiterals = false)
+          if (shifted.tpe.widen =:= TypeRepr.of[F].appliedTo(kept)) then AwaitSyncCpsTree(owner, shifted, kept)
+          else CpsTree.impure(owner, shifted, origin.tpe)
   }
 
   def buildShiftedApply(

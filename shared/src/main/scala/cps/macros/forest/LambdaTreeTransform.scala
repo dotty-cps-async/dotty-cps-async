@@ -36,7 +36,8 @@ trait LambdaTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       val methodKind = if (lambdaTerm.tpe.isContextFunctionType) MethodTypeKind.Contextual else MethodTypeKind.Plain
       // a SAM type (also a partial function) keeps the closure type and the result type of its method
       val closureType = TransformUtil.lambdaClosureType(lambdaTerm)
-      val resultType = closureType.map(_._2).getOrElse(changedBody.tpe.widen)
+      // the declared result type is kept (it can be a literal type or `this.type`: `val f: Int => "a"`)
+      val resultType = TransformUtil.lambdaResultType(lambdaTerm).getOrElse(changedBody.tpe.widen)
       val mt = TransformUtil.lambdaMethodType(methodKind, params, resultType)
       val lambda = Lambda(
         owner,
