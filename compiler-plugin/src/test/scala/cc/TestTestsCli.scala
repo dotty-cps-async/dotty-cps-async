@@ -56,4 +56,13 @@ class TestTestsCli {
   @Test def argBindingPlugin(): Unit =
     TestsCli.check(argBinding, usePlugin = true, expectedOutput = Some("List(34, 56, 17, 18, 19, 6, x002, 23, 45, 10, 7)\n"))
 
+  // https://github.com/dotty-cps-async/dotty-cps-async/issues/183
+  val splicedSeq = "t2026_12_06_spliced_seq"
+
+  @Test def splicedSeqMacro(): Unit =
+    TestsCli.check(splicedSeq, usePlugin = false, expectedOutput = Some("Ok\n"))
+
+  @Test def splicedSeqPlugin(): Unit =
+    TestsCli.check(splicedSeq, usePlugin = true, expectedOutput = Some("Ok\n"))
+
 }

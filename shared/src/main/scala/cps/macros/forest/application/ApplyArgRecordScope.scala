@@ -543,6 +543,30 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
 
   }
 
+  /** A spliced sequence argument `xs*`: `Typed(xs, tpt)` with the repeated type as `tpt`. The record of the sequence `xs` is
+    * nested: when it is bound to a val, the val has the type of the sequence, and the call gets `a0*`
+    * (https://github.com/dotty-cps-async/dotty-cps-async/issues/183).
+    */
+  case class ApplyArgSplicedSeqRecord(term: Typed, nested: ApplyArgRecord) extends ApplyArgRecord {
+
+    private def splice(seq: Term): Term =
+      if (seq eq term.expr) then term else Typed(seq, term.tpt)
+
+    def index: Int = nested.index
+    def hasShiftedLambda: Boolean = nested.hasShiftedLambda
+    def isAsync: Boolean = nested.isAsync
+    def noOrderDepended = nested.noOrderDepended
+    def shouldBeChangedSync = nested.shouldBeChangedSync
+    def isCpsDirect: Boolean = false
+    override def usePrepend(existsAsync: Boolean): Boolean = nested.usePrepend(existsAsync)
+    def identArg(existsAsync: Boolean): Term = splice(nested.identArg(existsAsync))
+    def deferredArg(existsAsync: Boolean): Term = splice(nested.deferredArg(existsAsync))
+    def shift(): ApplyArgRecord = copy(nested = nested.shift())
+    def withRuntimeAwait(runtimeAwait: Term): ApplyArgRecord = copy(nested = nested.withRuntimeAwait(runtimeAwait))
+    def append(a: CpsTree): CpsTree = nested.append(a)
+
+  }
+
   case class ApplyArgByNameRecord(
       term: Term,
       index: Int,

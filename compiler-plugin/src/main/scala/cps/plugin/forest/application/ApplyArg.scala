@@ -141,6 +141,11 @@ object ApplyArg {
           named,
           enclosingInlined
         )
+      case Typed(seq, rtp) if isRepeatedParamType(rtp) =>
+        // a spliced sequence `xs*`: the sequence is the argument, the call gets it with `*`
+        // (https://github.com/dotty-cps-async/dotty-cps-async/issues/183)
+        val nested = ApplyArg(seq, paramName, seq.tpe.widen, isByName, isDirectContext, owner, None, nesting)
+        SplicedSeqApplyArg(nested, rtp, expr, named)
       case _ =>
         val cpsExpr = RootTransform(expr, owner, nesting + 1)
         Log.trace(s"ApplyArg: ${expr.show} => ${cpsExpr.show}", nesting)
@@ -452,6 +457,38 @@ case class RepeatApplyArg(
   override def show(using Context): String = {
     s"Repeated(${elements.map(_.show)})"
   }
+
+}
+
+/** A spliced sequence argument `xs*`: `Typed(xs, rtp)` with the repeated type as `rtp`. The argument of the sequence `xs` is
+  * nested: when it is bound to a val, the val has the type of the sequence, and the call gets the val with `*`
+  * (https://github.com/dotty-cps-async/dotty-cps-async/issues/183).
+  */
+case class SplicedSeqApplyArg(
+    nested: ApplyArg,
+    rtp: Tree,
+    override val origin: Tree,
+    named: Option[TermName]
+) extends ApplyArg {
+
+  override def name: TermName = nested.name
+  override def tpe: Type = rtp.tpe
+
+  override def isAsync(using Context, CpsTopLevelContext) = nested.isAsync
+  override def isLambda(using Context, CpsTopLevelContext) = nested.isLambda
+  override def isAsyncLambda(using Context, CpsTopLevelContext): Boolean = nested.isAsyncLambda
+  override def lambdaCanBeUnshifted(using Context, CpsTopLevelContext) = nested.lambdaCanBeUnshifted
+  override def isDirectContext: Boolean = nested.isDirectContext
+  override def enclosingInlined: Seq[Inlined] = nested.enclosingInlined
+
+  override def flatMapsBeforeCall(using Context): Seq[(CpsTree, Option[ValDef])] = nested.flatMapsBeforeCall
+
+  override def withSyncBinding(using Context, CpsTopLevelContext): ApplyArg = copy(nested = nested.withSyncBinding)
+
+  override def exprInCallNotNamed(callMode: ApplyArgCallMode, optRuntimeAwait: Option[Tree])(using Context, CpsTopLevelContext): Tree =
+    Typed(nested.exprInCall(callMode, optRuntimeAwait), rtp).withSpan(origin.span)
+
+  override def show(using Context): String = s"SplicedSeq(${nested.show})"
 
 }
 

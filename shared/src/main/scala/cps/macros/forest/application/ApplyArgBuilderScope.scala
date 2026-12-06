@@ -101,6 +101,11 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
           )
           val nextRecord = ApplyArgRepeatRecord(r, r, acc.posIndex, accRepeated.records.toList, tpt)
           acc.advance(nextRecord).copy(posIndex = accRepeated.posIndex)
+        case spliced @ Typed(seq, tpt) if tpt.tpe.typeSymbol == defn.RepeatedParamClass =>
+          // a spliced sequence `xs*`: the sequence is the argument, the call gets it with `*`
+          // (https://github.com/dotty-cps-async/dotty-cps-async/issues/183)
+          val nested = buildApplyArgRecord(paramsDescriptor, seq, acc.copy(records = IndexedSeq.empty))(owner).records.head
+          acc.advance(ApplyArgSplicedSeqRecord(spliced, nested))
         case lambda @ Lambda(params, body) =>
           // mb, this will not work, for expressions, which return block.
           //  look's like somewhere in future, better add 'shifted' case to CpsExpr
