@@ -18,8 +18,15 @@ trait RootTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
 
   /** @param expectedType
     *   the type, which the term is expected to have, when known by the caller (see `TransformUtil.veryWiden`, #166).
+    * @param asExpected
+    *   the term is put into the monad as `F[expectedType]` (see `TransformUtil.veryWiden`, #187).
     */
-  def runRoot(term: qctx.reflect.Term, muted: Boolean = false, expectedType: Option[qctx.reflect.TypeRepr] = None)(
+  def runRoot(
+      term: qctx.reflect.Term,
+      muted: Boolean = false,
+      expectedType: Option[qctx.reflect.TypeRepr] = None,
+      asExpected: Boolean = false
+  )(
       owner: Symbol
   ): CpsTree =
     if (cpsCtx.flags.debugLevel >= 15)
@@ -78,14 +85,15 @@ trait RootTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                 scope
                   .runInlined(
                     inlined.asInstanceOf[scope.qctx.reflect.Inlined],
-                    expectedType.asInstanceOf[Option[scope.qctx.reflect.TypeRepr]]
+                    expectedType.asInstanceOf[Option[scope.qctx.reflect.TypeRepr]],
+                    asExpected
                   )(owner.asInstanceOf[scope.qctx.reflect.Symbol])
                   .inCake(thisTransform)
             )
             tree
           // special case, until we not enabled total blcok
           case minBlock @ Block(Nil, last) =>
-            val cpsLast = runRoot(last, muted = muted, expectedType = expectedType)(owner)
+            val cpsLast = runRoot(last, muted = muted, expectedType = expectedType, asExpected = asExpected)(owner)
             cpsLast
           // should be enabled after owner-in-cps-tree
           // case block@Block(stats,last) =>
@@ -115,7 +123,7 @@ trait RootTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
           case _ => // TODO: elimi
             val expr = term.asExpr
             val monad = cpsCtx.monad
-            val tpe = TransformUtil.veryWiden(term.tpe, expectedType)
+            val tpe = TransformUtil.veryWiden(term.tpe, expectedType, asExpected = asExpected)
             tpe.asType match
               case '[et] =>
                 val termExpr =
@@ -162,17 +170,18 @@ trait RootTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       cpsCtx.log(s"runRoot.otpe = ${r.otpe.show}")
       cpsCtx.log(s"runRoot result: $r")
     }
-    withRequiredLiteralType(term, r, expectedType)
+    withRequiredType(term, r, expectedType, asExpected)
 
   /** An async tree, which was built without the expected type (as an application: `lit(await(x))` with `def lit(i: Int): "a"`),
-    * is cast to the literal type or `this.type`, when the expected type requires it (#177). A sync tree is cast in the place,
-    * where it is put into the monad (a shifted lambda or by-name argument).
+    * is cast to the literal type or `this.type`, when the expected type requires it (#177), or to the expected type with
+    * `asExpected` (#187). A sync tree is cast in the place, where it is put into the monad (a shifted lambda or by-name argument).
     */
-  private def withRequiredLiteralType(term: Term, r: CpsTree, expectedType: Option[TypeRepr]): CpsTree =
+  private def withRequiredType(term: Term, r: CpsTree, expectedType: Option[TypeRepr], asExpected: Boolean): CpsTree =
     if (expectedType.isEmpty || !r.isAsync || r.isLambda) then r
     else
-      val required = TransformUtil.veryWiden(term.tpe, expectedType)
+      val required = TransformUtil.veryWiden(term.tpe, expectedType, asExpected = asExpected)
       if (required =:= TransformUtil.veryWiden(term.tpe) || r.otpe =:= required) then r
+      else if (asExpected) then r.castOtpeInMonad(required)
       else r.castOtpe(required)
 
   def runRootUneta(term: qctx.reflect.Term, muted: Boolean)(owner: Symbol): CpsTree = {

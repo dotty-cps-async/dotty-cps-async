@@ -32,7 +32,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       awaitVals: List[ValDef]
   )
 
-  def runInlined(origin: Inlined, expectedType: Option[TypeRepr])(owner: Symbol): CpsTree =
+  def runInlined(origin: Inlined, expectedType: Option[TypeRepr], asExpected: Boolean = false)(owner: Symbol): CpsTree =
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"Inlined, origin=${safeShow(origin)}")
     val monad = cpsCtx.monad.asTerm
     val s0 = InlinedBindingsRecord(HashMap.empty, List.empty, List.empty)
@@ -258,7 +258,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       funValDefs.changes.foreach { b =>
         cpsCtx.log(s"fubValDef changes binding: ${b}")
       }
-    val cpsBody = runRoot(body, expectedType = expectedType)(owner)
+    val cpsBody = runRoot(body, expectedType = expectedType, asExpected = asExpected)(owner)
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"runInline, cpsBody=${cpsBody}")
     if (origin.bindings.isEmpty) then cpsBody
     else InlinedCpsTree(owner, origin, funValDefs.newBindings.reverse, cpsBody)

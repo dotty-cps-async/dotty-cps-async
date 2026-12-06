@@ -74,6 +74,12 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
       */
     def castOtpe(newOtpe: TypeRepr): CpsTree
 
+    /** `castOtpe`, when the tree is to be used as `F[newOtpe]`: an async tree is not cast, when `F[otpe]` conforms to `F[newOtpe]`
+      * (a covariant `F`), as the cast is an additional `map`.
+      */
+    def castOtpeInMonad(newOtpe: TypeRepr): CpsTree =
+      if (isAsync && rtpe <:< TypeRepr.of[F].appliedTo(List(newOtpe))) then this else castOtpe(newOtpe)
+
     def toResult[T: quoted.Type]: CpsExpr[F, T] =
       import cpsCtx._
 
@@ -380,7 +386,8 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
       FlatMappedCpsTree(prev, op, newOtpe)
 
     def castOtpe(newOtpe: TypeRepr): CpsTree =
-      MappedCpsTree(prev, term => Typed(op(term), Inferred(newOtpe)), newOtpe)
+      if (otpe =:= newOtpe) then this
+      else MappedCpsTree(prev, term => Typed(op(term), Inferred(newOtpe)), newOtpe)
 
     override def inCake[F1[_], T1, C1 <: CpsMonadContext[F1]](otherCake: TreeTransformScope[F1, T1, C1]): otherCake.MappedCpsTree =
       otherCake.MappedCpsTree(
@@ -407,7 +414,8 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
       FlatMappedCpsTree(this, f, ntpe)
 
     def castOtpe(ntpe: TypeRepr): CpsTree =
-      MappedCpsTree(this, t => Typed(t, Inferred(ntpe)), ntpe)
+      if (otpe =:= ntpe) then this
+      else MappedCpsTree(this, t => Typed(t, Inferred(ntpe)), ntpe)
 
     def transformed: Term = {
       // ${cpsCtx.monad}.flatMap(${prev.transformed})((x:${prev.it}) => ${op('x)})

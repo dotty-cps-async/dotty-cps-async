@@ -273,7 +273,9 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
       optShiftType: Option[ApplicationShiftType],
       optRuntimeAwait: Option[Term],
       existsLambdaUnshift: Boolean,
-      owner: Symbol
+      owner: Symbol,
+      // the result type of the parameter, when the shifted lambda is built with it: the type of the body can be narrower (#187)
+      resultType: Option[TypeRepr] = None
   ) extends ApplyArgRecord {
 
     def hasShiftedLambda: Boolean = cpsBody.isAsync && !existsLambdaUnshift
@@ -315,10 +317,12 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
             else term
           case None =>
             if (existsLambdaUnshift) then
-              body.tpe.widen.asType match
+              // the type, with which the body is transformed
+              val bodyType = resultType.getOrElse(body.tpe.widen)
+              bodyType.asType match
                 case '[Nothing] =>
-                  throw MacroError(s"Can't unshift lambda with Nothing type: ${body.tpe.widen.show}", posExpr(term))
-                case '[F[r]] if body.tpe.widen <:< TypeRepr.of[F[r]] =>
+                  throw MacroError(s"Can't unshift lambda with Nothing type: ${bodyType.show}", posExpr(term))
+                case '[F[r]] if bodyType <:< TypeRepr.of[F[r]] =>
                   def flatten(t: Term): Term =
                     '{ ${ cpsCtx.monad }.flatten(${ t.asExprOf[F[F[r]]] }) }.asTerm
                   // for a partial function with a match body each case is flattened, so the match stays on top
@@ -326,10 +330,10 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
                   val nBody = topMatch(cpsBody.transformed) match
                     case Some(m) if isPartialFunction => mapCases(m, flatten)
                     case _                            => flatten(cpsBody.transformed)
-                  val mt = TransformUtil.lambdaMethodType(methodKind, params, lambdaResultType(body.tpe.widen))
+                  val mt = TransformUtil.lambdaMethodType(methodKind, params, lambdaResultType(bodyType))
                   rebuildLambda(mt, params, nBody)
                 case _ =>
-                  throw MacroError(s"F[?] expected, we have ${body.tpe.widen.show}", term.asExpr)
+                  throw MacroError(s"F[?] expected, we have ${bodyType.show}", term.asExpr)
             else throw MacroError(s"Internal error: unshift is called when it not exists", term.asExpr)
       else term
 
@@ -388,10 +392,12 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
         body: Term
     ): Term =
       identType match
-        case idmt @ MethodType(paramNames, paramTypes, resType) =>
+        case idmt @ MethodType(paramNames, paramTypes, ownResType) =>
+          val resType = resultType.getOrElse(ownResType)
           val mt = shiftType match
-            case ApplicationShiftType.CPS_ONLY          => cpsShiftedMethodType(paramNames, paramTypes, resType)
-            case ApplicationShiftType.CPS_RUNTIME_AWAIT => idmt
+            case ApplicationShiftType.CPS_ONLY => cpsShiftedMethodType(paramNames, paramTypes, resType)
+            case ApplicationShiftType.CPS_RUNTIME_AWAIT =>
+              if (resultType.isEmpty) then idmt else MethodType(paramNames)(_ => paramTypes, _ => resType)
             case ApplicationShiftType.CPS_DEFERR_TO_PLUGIN =>
               throw MacroError("Internal error: with CPS_DEFERR_TO_PLUGIN we should not call shiftedArgExpr ", term.asExpr)
           createAsyncLambda(mt, resType, params, shiftType, Symbol.spliceOwner)
@@ -399,7 +405,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
           if (ft.isFunctionType) {
             // val paramTypes = tparams.dropRight(1).map(typeOrBoundsToType(_,false))
             val paramTypes = tparams.dropRight(1)
-            val resType = tparams.last
+            val resType = resultType.getOrElse(tparams.last)
             val paramNames = params.map(_.name)
             val mt = shiftType match
               case ApplicationShiftType.CPS_ONLY => cpsShiftedMethodType(paramNames, paramTypes, resType)
@@ -417,7 +423,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
               case Match(_, _) =>
               case _ =>
                 throw MacroError(s"PartialFunction should be represented as Match term, we have $body", posExprs(body, term))
-            createAsyncPartialFunction(tIn, tOut, params, shiftType)
+            createAsyncPartialFunction(tIn, resultType.getOrElse(tOut), params, shiftType)
           } else {
             throw MacroError(s"FunctionType expected, we have ${tp}", term.asExpr)
           }
@@ -491,9 +497,10 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
       TransformUtil.withClosureType(lambda, partialFunctionType.appliedTo(List(from, resType)))
 
     /** @param resType
-      *   the result type of the original lambda. A sync body (of a lambda, which is shifted because of the other arguments) is
-      *   cast to it before it is put into the monad: its own type can be narrower (`"a"` for `"a" | "b"`, #177), and `F` can be
-      *   invariant.
+      *   the result type of the shifted lambda: of the parameter (`resultType`, #187) or of the original lambda. A sync body (of a
+      *   lambda, which is shifted because of the other arguments) is cast to it before it is put into the monad: its own type can
+      *   be narrower (`"a"` for `"a" | "b"`, #177), and `F` can be invariant. So is an async body, which was transformed without
+      *   the type of the parameter (a lambda in an inlined argument).
       */
     private def createAsyncLambda(
         mt: MethodType,
@@ -503,7 +510,8 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
         owner: Symbol
     ): Term =
       val typedBody =
-        if (!cpsBody.isAsync && !TransformUtil.hasFreeParamRefs(resType)) then
+        if (resultType.isDefined) then cpsBody.castOtpeInMonad(resType)
+        else if (!cpsBody.isAsync && !TransformUtil.hasFreeParamRefs(resType)) then
           cpsBody.castOtpe(TransformUtil.veryWiden(resType, widenLiterals = false))
         else cpsBody
       val transformedBody = typedBody.transformed
@@ -584,8 +592,9 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
         case None => term
         case Some(shiftType) =>
           // A sync argument is cast to the type, with which it is transformed, before it is put into the monad: it keeps a
-          // literal type, required by the parameter, and does not keep singleton types of terms (#177)
-          val typedTree = if (!cpsTree.isAsync) then cpsTree.castOtpe(argType) else cpsTree
+          // literal type, required by the parameter, and does not keep singleton types of terms (#177). So is an async argument,
+          // which was transformed without this type (in an inlined argument)
+          val typedTree = cpsTree.castOtpeInMonad(argType)
           val shiftedArgType = TransformUtil.veryWiden(typedTree.otpe, widenLiterals = false)
           val rType = shiftType match
             case ApplicationShiftType.CPS_ONLY             => TypeRepr.of[F].appliedTo(List(shiftedArgType))
