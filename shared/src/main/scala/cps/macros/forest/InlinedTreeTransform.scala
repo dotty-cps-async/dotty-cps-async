@@ -19,12 +19,17 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
 
   sealed trait InlinedBindingRecord
 
-  case class InlinedFunBindingRecord(newSym: Symbol, cpsTree: CpsTree, oldValDef: ValDef, newResultType: TypeRepr)
+  case class InlinedFunBindingRecord(newSym: Symbol, cpsTree: CpsTree, oldRhs: Term, newResultType: TypeRepr)
       extends InlinedBindingRecord
 
   case class InlinedValBindingRecord(newSym: Symbol, cpsTree: CpsTree, oldValDef: ValDef) extends InlinedBindingRecord
 
   case class InlineCpsDirectBindingRecord(newSym: Symbol, oldValDef: ValDef) extends InlinedBindingRecord
+
+  /** The proxy of a by-name parameter (`def x$proxy1: T = <arg>`) with a changed right part: the argument is evaluated at
+    * each reference, so when it is async, each reference is `await(newSym)` (#188).
+    */
+  case class InlinedDefBindingRecord(newSym: Symbol, cpsTree: CpsTree, oldDefDef: DefDef) extends InlinedBindingRecord
 
   case class InlinedBindingsRecord(
       changes: HashMap[Symbol, InlinedBindingRecord],
@@ -39,52 +44,56 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     val funValDefs = origin.bindings.zipWithIndex.foldLeft(s0) { (s, xi) =>
       val (x, i) = xi
       var debug = false
+      // a binding of a lambda: a val proxy, or the def proxy of a by-name parameter, which becomes a val when the lambda
+      // is changed (the creation of a lambda has no effects)
+      def lambdaBinding(s: InlinedBindingsRecord, vx: Definition, name: String, tpt: TypeTree, rhs: Term, lambda: Term) =
+        lambda match
+          case Lambda(params, body) =>
+            // the declared result type of the lambda is expected (#177)
+            val cpsBinding =
+              runRoot(body, expectedType = TransformUtil.lambdaResultType(lambda))(TransformUtil.lambdaBodyOwner(lambda))
+            val resultType = tpt.tpe match
+              case AppliedType(fun, args) => args.last
+              case _                      => body.tpe.widen
+            if (cpsBinding.isAsync) then
+              val lambdaTree = new AsyncLambdaCpsTree(owner, lambda, params, cpsBinding, resultType)
+              val newSym = Symbol.newVal(owner, name, lambdaTree.rtpe, Flags.EmptyFlags, Symbol.noSymbol)
+              val rLambda = lambdaTree.rLambda.changeOwner(newSym)
+              val newValDef = ValDef(newSym, Some(rLambda))
+              // check:
+              val bindingRecord = InlinedFunBindingRecord(newSym, lambdaTree, rhs, resultType)
+              s.copy(
+                changes = s.changes.updated(vx.symbol, bindingRecord),
+                newBindings = newValDef :: s.newBindings
+              )
+            else if (cpsBinding.isChanged) then
+              val newSym = Symbol.newVal(owner, name, tpt.tpe, Flags.EmptyFlags, Symbol.noSymbol)
+              val mt = TransformUtil.lambdaMethodType(MethodTypeKind.Plain, params, resultType)
+              val newValDef = ValDef(
+                newSym,
+                cpsBinding.syncOrigin.map(body =>
+                  Lambda(
+                    newSym,
+                    mt,
+                    (owner, args) => TransformUtil.substituteLambdaParams(params, args, body, owner)
+                  )
+                )
+              )
+              val bindingRecord = InlinedFunBindingRecord(newSym, CpsTree.pure(newSym, newValDef.rhs.get), rhs, resultType)
+              s.copy(
+                changes = s.changes.updated(vx.symbol, bindingRecord),
+                newBindings = newValDef :: s.newBindings
+              )
+            else
+              // unchanged
+              s.copy(newBindings = vx :: s.newBindings)
+          case _ => // impossible
+            s.copy(newBindings = vx :: s.newBindings)
       x match
         case vx @ ValDef(name, tpt, Some(rhs)) =>
           checkLambdaDef(rhs) match
             case Some(lambda) =>
-              lambda match
-                case Lambda(params, body) =>
-                  // the declared result type of the lambda is expected (#177)
-                  val cpsBinding =
-                    runRoot(body, expectedType = TransformUtil.lambdaResultType(lambda))(TransformUtil.lambdaBodyOwner(lambda))
-                  val resultType = vx.tpt.tpe match
-                    case AppliedType(fun, args) => args.last
-                    case _                      => body.tpe.widen
-                  if (cpsBinding.isAsync) then
-                    val lambdaTree = new AsyncLambdaCpsTree(owner, lambda, params, cpsBinding, resultType)
-                    val newSym = Symbol.newVal(owner, name, lambdaTree.rtpe, Flags.EmptyFlags, Symbol.noSymbol)
-                    val rLambda = lambdaTree.rLambda.changeOwner(newSym)
-                    val newValDef = ValDef(newSym, Some(rLambda))
-                    // check:
-                    val bindingRecord = InlinedFunBindingRecord(newSym, lambdaTree, vx, resultType)
-                    s.copy(
-                      changes = s.changes.updated(vx.symbol, bindingRecord),
-                      newBindings = newValDef :: s.newBindings
-                    )
-                  else if (cpsBinding.isChanged) then
-                    val newSym = Symbol.newVal(owner, name, tpt.tpe, Flags.EmptyFlags, Symbol.noSymbol)
-                    val mt = TransformUtil.lambdaMethodType(MethodTypeKind.Plain, params, resultType)
-                    val newValDef = ValDef(
-                      newSym,
-                      cpsBinding.syncOrigin.map(body =>
-                        Lambda(
-                          newSym,
-                          mt,
-                          (owner, args) => TransformUtil.substituteLambdaParams(params, args, body, owner)
-                        )
-                      )
-                    )
-                    val bindingRecord = InlinedFunBindingRecord(newSym, CpsTree.pure(newSym, newValDef.rhs.get), vx, resultType)
-                    s.copy(
-                      changes = s.changes.updated(vx.symbol, bindingRecord),
-                      newBindings = newValDef :: s.newBindings
-                    )
-                  else
-                    // unchanged
-                    s.copy(newBindings = vx :: s.newBindings)
-                case _ => // impossible
-                  s.copy(newBindings = vx :: s.newBindings)
+              lambdaBinding(s, vx, name, tpt, rhs, lambda)
             case None =>
               rhs match
                 case Apply(TypeApply(fn, List(tf, tg)), List(fctx, fgincl))
@@ -113,7 +122,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
 
                       if (cpsRhs.isLambda) {
                         val resType = TypeRepr.of[F].appliedTo(cpsRhs.otpe.widen)
-                        val bindingRecord = InlinedFunBindingRecord(newSym, cpsRhs, vx, resType)
+                        val bindingRecord = InlinedFunBindingRecord(newSym, cpsRhs, rhs, resType)
                         s.copy(newBindings = newValDef :: s.newBindings, changes = s.changes.updated(vx.symbol, bindingRecord))
                       } else {
                         // here awaits usage are internal  (we just use)
@@ -149,6 +158,31 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                       } else {
                         s.copy(newBindings = vx :: s.newBindings)
                       }
+        case dx @ DefDef(name, Nil, tpt, Some(rhs)) =>
+          // the proxy of a by-name parameter
+          checkLambdaDef(rhs) match
+            case Some(lambda) =>
+              lambdaBinding(s, dx, name, tpt, rhs, lambda)
+            case None =>
+              val cpsRhs = runRoot(rhs, expectedType = Some(tpt.tpe))(dx.symbol)
+              def changedDef(rhsType: TypeRepr, newRhs: Term) =
+                val newSym = Symbol.newMethod(owner, name, ByNameType(rhsType), Flags.EmptyFlags, Symbol.noSymbol)
+                val newDefDef = DefDef(newSym, _ => Some(newRhs.changeOwner(newSym)))
+                s.copy(
+                  newBindings = newDefDef :: s.newBindings,
+                  changes = s.changes.updated(dx.symbol, InlinedDefBindingRecord(newSym, cpsRhs, dx))
+                )
+              cpsRhs.syncOrigin match
+                case None =>
+                  if (cpsRhs.isLambda) then
+                    throw MacroError(
+                      "async function, which is not a lambda, in a by-name argument of an inline method is not supported",
+                      posExprs(rhs)
+                    )
+                  changedDef(cpsRhs.rtpe, cpsRhs.transformed)
+                case Some(term) =>
+                  if (cpsRhs.isChanged) then changedDef(tpt.tpe, term)
+                  else s.copy(newBindings = dx :: s.newBindings)
         case nonValDef =>
           s.copy(newBindings = x :: s.newBindings)
     }
@@ -180,7 +214,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
           def asyncNonLambdaProxyError(binding: InlinedFunBindingRecord): MacroError =
             MacroError(
               "async function, which is not a lambda, in an inline proxy is not supported",
-              posExprs(binding.oldValDef.rhs.get)
+              posExprs(binding.oldRhs)
             )
 
           /** `proxy.apply(args)` with the transformed proxy: `await(proxy.apply(args))` for an async lambda. */
@@ -228,6 +262,9 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                         Ref(binding.newSym)
                       case binding: InlineCpsDirectBindingRecord =>
                         Ref(binding.newSym)
+                      case binding: InlinedDefBindingRecord =>
+                        if binding.cpsTree.isAsync then generateAwaitFor(Ref(binding.newSym), binding.cpsTree.otpe)
+                        else Ref(binding.newSym)
                   case None =>
                     super.transformTerm(term)(owner)
               case _ =>
