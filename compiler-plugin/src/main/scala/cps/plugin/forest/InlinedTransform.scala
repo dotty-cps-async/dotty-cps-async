@@ -126,8 +126,10 @@ object InlinedTransform {
 
   /** The proxy of a by-name parameter (`def x$proxy1: T = <arg>`) with an async right part: the argument is evaluated at
     * each reference, so the new proxy is a `def` with the transformed right part, and each reference is awaited (#188).
+    * `rhsType` is the type of the argument, which can be narrower than the type of the parameter: the new def is in the
+    * monad of it.
     */
-  case class AsyncDefBindingRecord(origin: DefDef, newDef: DefDef, kind: AsyncKind) extends BindingRecord {
+  case class AsyncDefBindingRecord(origin: DefDef, newDef: DefDef, kind: AsyncKind, rhsType: Type) extends BindingRecord {
 
     override def newBinding: Option[MemberDef] = Some(newDef)
 
@@ -141,7 +143,7 @@ object InlinedTransform {
         case _ =>
           tree match
             case id: Ident if (id.symbol == origin.symbol) =>
-              Some(insertAwait(ref(newDef.symbol).withSpan(tree.span), origin.tpt.tpe.widen))
+              Some(insertAwait(ref(newDef.symbol).withSpan(tree.span), rhsType))
             case _ => None
     }
 
@@ -436,7 +438,7 @@ object InlinedTransform {
               val newSym =
                 Symbols.newSymbol(owner, newName, Flags.Method | Flags.Synthetic, ExprType(cpsed.transformedType.widen))
               val newDef = DefDef(newSym, cpsed.transformed.changeOwner(cpsed.owner, newSym))
-              AsyncDefBindingRecord(d, newDef, kind)
+              AsyncDefBindingRecord(d, newDef, kind, cpsed.originType.widen)
         case _ =>
           throw new CpsTransformException(
             s"only valdefs and defs without parameters are supported in inlined bindings, we have ${b}",
