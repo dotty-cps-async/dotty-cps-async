@@ -7,6 +7,7 @@ import dotty.tools.dotc.core.*
 import dotty.tools.dotc.core.Contexts.*
 import dotty.tools.dotc.core.Decorators.*
 import dotty.tools.dotc.core.Symbols.*
+import dotty.tools.dotc.core.Types.*
 
 object AssignTransform {
 
@@ -58,6 +59,12 @@ object AssignTransform {
       case id: Ident   => QualifierBinding.importedQualifier(id)
       case _           => None
 
+  /** The declared type of the assigned variable, as seen from the qualifier: one step (`var cur: a.type` gives `a.type`). */
+  private def declaredType(lhs: Tree)(using Context): Type =
+    lhs.tpe match
+      case tr: TermRef => tr.underlying
+      case other       => other.widen
+
   def lhsSyncAssign(term: Assign, lhs: Tree, cpsRhs: CpsTree, owner: Symbol)(using Context, CpsTopLevelContext): CpsTree = {
     cpsRhs.asyncKind match
       case AsyncKind.Sync =>
@@ -65,10 +72,11 @@ object AssignTransform {
         if ((rhs eq term.rhs) && (lhs eq term.lhs)) then CpsTree.unchangedPure(term, owner)
         else CpsTree.pure(term, owner, Assign(lhs, rhs).withSpan(term.span))
       case AsyncKind.Async(internalKind) =>
-        val sym = newSymbol(owner, "xAssign".toTermName, Flags.EmptyFlags, term.rhs.tpe.widen, Symbols.NoSymbol)
+        val cpsValue = cpsRhs.withExpectedType(declaredType(lhs))
+        val sym = newSymbol(owner, "xAssign".toTermName, Flags.EmptyFlags, cpsValue.valueType, Symbols.NoSymbol)
         val valDef = ValDef(sym.asTerm, EmptyTree)
         val nAssign = Assign(lhs, ref(sym)).withSpan(term.span)
-        MapCpsTree(term, owner, cpsRhs, MapCpsTreeArgument(Some(valDef), CpsTree.unchangedPure(nAssign, owner)))
+        MapCpsTree(term, owner, cpsValue, MapCpsTreeArgument(Some(valDef), CpsTree.unchangedPure(nAssign, owner)))
       case AsyncKind.AsyncLambda(body) =>
         throw CpsTransformException(s"Can't assign async lambda", term.srcPos)
   }
@@ -77,7 +85,7 @@ object AssignTransform {
       Context,
       CpsTopLevelContext
   ): CpsTree = {
-    val qualSym = newSymbol(owner, "xQualAssign".toTermName, Flags.EmptyFlags, lhsQual.originType, NoSymbol)
+    val qualSym = newSymbol(owner, "xQualAssign".toTermName, Flags.EmptyFlags, lhsQual.valueType, NoSymbol)
     val qualValDef = ValDef(qualSym.asTerm, EmptyTree)
     val cpsRhs = RootTransform(term.rhs, owner, nesting)
     cpsRhs.asyncKind match
@@ -88,16 +96,18 @@ object AssignTransform {
         ).withSpan(term.span)
         MapCpsTree(term, owner, lhsQual, MapCpsTreeArgument(Some(qualValDef), CpsTree.pure(term, owner, nAssign)))
       case AsyncKind.Async(internalKind) =>
-        val rhsSym = newSymbol(owner, "xAssign".toTermName, Flags.EmptyFlags, cpsRhs.originType.widen, NoSymbol)
+        val lhs = ref(qualSym).select(lhsSym).withSpan(term.lhs.span)
+        val cpsValue = cpsRhs.withExpectedType(declaredType(lhs))
+        val rhsSym = newSymbol(owner, "xAssign".toTermName, Flags.EmptyFlags, cpsValue.valueType, NoSymbol)
         val rhsValDef = ValDef(rhsSym, EmptyTree)
-        val nAssign = Assign(ref(qualSym).select(lhsSym).withSpan(term.lhs.span), ref(rhsSym)).withSpan(term.span)
+        val nAssign = Assign(lhs, ref(rhsSym)).withSpan(term.span)
         FlatMapCpsTree(
           term,
           owner,
           lhsQual,
           FlatMapCpsTreeArgument(
             Some(qualValDef),
-            MapCpsTree(term, owner, cpsRhs, MapCpsTreeArgument(Some(rhsValDef), CpsTree.unchangedPure(nAssign, owner)))
+            MapCpsTree(term, owner, cpsValue, MapCpsTreeArgument(Some(rhsValDef), CpsTree.unchangedPure(nAssign, owner)))
           )
         )
       case AsyncKind.AsyncLambda(bodyKind) =>

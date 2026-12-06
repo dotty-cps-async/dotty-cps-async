@@ -158,7 +158,7 @@ object TryTransform {
       origin,
       owner,
       wrapPureCpsTreeInTry(origin, castedExprCpsTree),
-      castedExprCpsTree.originType.widen,
+      castedExprCpsTree.valueType,
       castedExprCpsTree.asyncKind,
       finalizerCpsTree
     )
@@ -174,7 +174,7 @@ object TryTransform {
       origin,
       owner,
       matchCpsTree.transformed,
-      matchCpsTree.originType.widen,
+      matchCpsTree.valueType,
       matchCpsTree.asyncKind,
       finalizerCpsTree
     )
@@ -198,11 +198,12 @@ object TryTransform {
       ),
       List(finalizerCpsTree.transformed)
     ).withSpan(origin.span)
+    // the value type is the type argument of `withAsyncFinalizer`
     argAsyncKind match
       case AsyncKind.Sync =>
-        CpsTree.impure(origin, owner, tree, AsyncKind.Sync)
+        AsyncTermCpsTree(origin, owner, tree, AsyncKind.Sync, Some(returnType.widen))
       case AsyncKind.Async(ik) =>
-        CpsTree.impure(origin, owner, tree, ik)
+        AsyncTermCpsTree(origin, owner, tree, ik, Some(returnType.widen))
       case AsyncKind.AsyncLambda(bodyKind) =>
         CpsTree.opaqueAsyncLambda(origin, owner, tree, bodyKind)
   }
@@ -228,7 +229,8 @@ object TryTransform {
       nesting: Int
   )(using Context, CpsTopLevelContext): CpsTree = {
     //
-    val unwrappedTpe = origin.tpe.widenUnion
+    // the value type of the cases (cast to it) and of the result
+    val unwrappedTpe = TransformUtil.realWiden(origin.tpe.widenUnion)
     val transformedCases = cases.transformedCaseDefs(targetKind, unwrappedTpe, nesting)
     // we need add default variant to handle exceptions, which are not handled by try cases,
     val lambdaResultType = transformedCases.head.body.tpe.widen
@@ -297,7 +299,7 @@ object TryTransform {
   private def wrapPureCpsTreeInTry(origin: Try, expr: CpsTree)(using Context, CpsTopLevelContext): Tree = {
     expr.asyncKind match
       case AsyncKind.Sync =>
-        wrapPureExprTreeInTry(origin, expr.transformed, expr.originType.widen)
+        wrapPureExprTreeInTry(origin, expr.transformed, expr.valueType)
       case _ =>
         expr.transformed
   }

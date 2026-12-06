@@ -62,8 +62,18 @@ object TransformUtil {
     )
   }
 
-  def makeLambda(params: List[ValDef], resultType: Type, owner: Symbol, body: Tree, bodyOwner: Symbol)(using Context): Block = {
-    val mt = lambdaMethodType(params, params.map(_.tpe.widen), resultType)
+  /** @param paramTypes
+    *   the types of the parameters, by default their widened declared types
+    */
+  def makeLambda(
+      params: List[ValDef],
+      resultType: Type,
+      owner: Symbol,
+      body: Tree,
+      bodyOwner: Symbol,
+      paramTypes: Option[List[Type]] = None
+  )(using Context): Block = {
+    val mt = lambdaMethodType(params, paramTypes.getOrElse(params.map(_.tpe.widen)), resultType)
     val meth = Symbols.newAnonFun(owner, mt)
     val retval = Closure(
       meth,
@@ -74,9 +84,12 @@ object TransformUtil {
     retval
   }
 
+  /** `widen`, which works also inside an inferred (soft) union: the type of `if` / `match` with literals (`1 | 2` is `Int`). A
+    * union, which is written by the user (`"a" | "b"`), is left as it is, as by `widen`.
+    */
   def realWiden(tpe: Type)(using Context): Type =
     tpe match
-      case tpeOr @ OrType(tp1, tp2) =>
+      case tpeOr @ OrType(tp1, tp2) if tpeOr.isSoft =>
         val tp1w = realWiden(tp1)
         val tp2w = realWiden(tp2)
         if (tp1w eq tp1) && (tp2w eq tp2) then tpe

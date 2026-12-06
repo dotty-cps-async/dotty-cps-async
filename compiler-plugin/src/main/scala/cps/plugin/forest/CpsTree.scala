@@ -51,7 +51,7 @@ sealed trait CpsTree {
   def transformed(using Context, CpsTopLevelContext): Tree
 
   def transformedType(using Context, CpsTopLevelContext): Type =
-    CpsTransformHelper.cpsTransformedType(originType, tctx.monadType)
+    CpsTransformHelper.cpsTransformedType(valueType, tctx.monadType)
 
   def asyncKind(using Context, CpsTopLevelContext): AsyncKind
 
@@ -63,6 +63,21 @@ sealed trait CpsTree {
       case Some(unpureTerm) => (unpureTerm eq origin)
 
   def originType(using Context): Type = origin.tpe
+
+  /** The type of the value in the monad: the type argument of `F` in `transformed`, of `map` / `flatMap` / `pure`, of a parameter
+    * which is bound to the value. Singleton types (also in an inferred union: the type of `if` / `match` with literals) are
+    * widened, unless the value is used where they are required, see [[withExpectedType]].
+    */
+  def valueType(using Context, CpsTopLevelContext): Type = TransformUtil.realWiden(originType)
+
+  /** The value is used where `expected` is required: the declared type of a val or a var, which it is bound or assigned to, the
+    * result type of `async` or of a direct-style function. When [[valueType]] does not conform to `expected` (a literal or a
+    * singleton type is required, `val s: "a" | "b" = await(f)`), the value is put into the monad with type `expected` itself: it
+    * becomes [[valueType]]. (The term has a type, which conforms to `expected`.)
+    *
+    * A tree, which was built with the widened type (an async term: `if` or `match` with async branches), stays as it is.
+    */
+  def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree = this
 
   def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree
 
@@ -175,7 +190,7 @@ sealed trait SyncCpsTree extends CpsTree {
     Apply(
       TypeApply(
         Select(tctx.cpsMonadRef, pureName),
-        List(TypeTree(originType.widen))
+        List(TypeTree(valueType))
       ),
       List(getUnpure)
     )
@@ -189,14 +204,25 @@ sealed trait SyncCpsTree extends CpsTree {
 
 }
 
+/** @param keptType
+  *   the value type, which is required where the value is used, see [[CpsTree.withExpectedType]]
+  */
 case class PureCpsTree(
     override val origin: Tree,
     override val owner: Symbol,
-    val term: Tree
+    val term: Tree,
+    val keptType: Option[Type] = None
 ) extends SyncCpsTree {
 
   override def originType(using Context): Type =
     term.tpe
+
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    keptType.getOrElse(super.valueType)
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    if (valueType <:< expected) then this
+    else copy(keptType = Some(expected))
 
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree = {
     if (originType =:= ntpe) then this
@@ -218,8 +244,8 @@ case class PureCpsTree(
   override def changeOwner(newOwner: Symbol)(using Context) =
     if (origin eq term) then
       val nTerm = term.changeOwner(owner, newOwner)
-      PureCpsTree(nTerm, newOwner, nTerm)
-    else PureCpsTree(origin.changeOwner(owner, newOwner), newOwner, term.changeOwner(owner, newOwner))
+      PureCpsTree(nTerm, newOwner, nTerm, keptType)
+    else PureCpsTree(origin.changeOwner(owner, newOwner), newOwner, term.changeOwner(owner, newOwner), keptType)
 
   override def select(origin: Select)(using Context, CpsTopLevelContext): CpsTree = {
     if (isOriginEqSync && (origin.qualifier eq this.origin)) {
@@ -274,6 +300,12 @@ case class SeqCpsTree(
 
   override def originType(using Context): Type =
     last.originType
+
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    last.valueType
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    copy(last = last.withExpectedType(expected))
 
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree =
     SeqCpsTree(origin, owner, prevs, last.castOriginType(ntpe))
@@ -381,7 +413,7 @@ sealed trait AsyncCpsTree extends CpsTree {
     val awaitMethod = Select(runtimeAwait, "await".toTermName)
     val tree = Apply(
       Apply(
-        TypeApply(awaitMethod, List(TypeTree(originType.widen))),
+        TypeApply(awaitMethod, List(TypeTree(valueType))),
         List(transformed)
       ),
       List(
@@ -400,11 +432,22 @@ case class AsyncTermCpsTree(
     /** Already transformed tree with changed owner.
       */
     val transformedTree: Tree,
-    val vInternalAsyncKind: AsyncKind
+    val vInternalAsyncKind: AsyncKind,
+
+    /** the value type, which is required where the value is used, see [[CpsTree.withExpectedType]] */
+    val keptType: Option[Type] = None
 ) extends AsyncCpsTree {
 
   override def internalAsyncKind(using Context, CpsTopLevelContext): AsyncKind =
     vInternalAsyncKind
+
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    keptType.getOrElse(super.valueType)
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    if (valueType <:< expected) then this
+    else if (transformedTree.tpe <:< tctx.monadType.appliedTo(expected)) then copy(keptType = Some(expected))
+    else this
 
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree = {
     if (origin.tpe =:= ntpe) then this
@@ -478,6 +521,12 @@ case class MapCpsTree(
   override def originType(using Context): Type =
     mapFun.body.originType
 
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    mapFun.body.valueType
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    copy(mapFun = mapFun.copy(body = mapFun.body.withExpectedType(expected)))
+
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree = {
     if (ntpe =:= originType) then this
     else copy(mapFun = mapFun.copy(body = mapFun.body.castOriginType(ntpe)))
@@ -505,7 +554,7 @@ case class MapCpsTree(
           Apply(
             TypeApply(
               Select(tctx.cpsMonadRef, mapName),
-              List(TypeTree(mapSource.originType.widen), TypeTree(TransformUtil.realWiden(originType)))
+              List(TypeTree(mapSource.valueType), TypeTree(valueType))
             ),
             List(mapSource.transformed)
           ),
@@ -572,6 +621,18 @@ object MapCpsTree {
 
  */
 
+object MapCpsTreeArgument {
+
+  /** The type of the parameter of a `map` / `flatMap` lambda, which is bound to a value of type `valueType`: its declared type
+    * (also a singleton type: `val cur: a.type`, `xAssign` for `var cur: a.type`), widened when the value type does not conform to
+    * it.
+    */
+  def boundParamType(param: ValDef, valueType: Type)(using Context): Type =
+    val declared = param.symbol.info
+    if (valueType <:< declared) then declared else declared.widen
+
+}
+
 case class MapCpsTreeArgument(
     optParam: Option[ValDef],
     body: CpsTree
@@ -587,9 +648,12 @@ case class MapCpsTreeArgument(
           case Some(p) => p.changeOwner(p.symbol.owner, owner)
           case None =>
             val sym =
-              newSymbol(owner, "_unused".toTermName, Flags.EmptyFlags, mapCpsTree.mapSource.originType.widen, Symbols.NoSymbol)
+              newSymbol(owner, "_unused".toTermName, Flags.EmptyFlags, mapCpsTree.mapSource.valueType, Symbols.NoSymbol)
             ValDef(sym, EmptyTree)
-        TransformUtil.makeLambda(List(param), body.originType.widen, owner, syncBody, body.owner).withSpan(body.origin.span)
+        val paramType = MapCpsTreeArgument.boundParamType(param, mapCpsTree.mapSource.valueType)
+        TransformUtil
+          .makeLambda(List(param), body.valueType, owner, syncBody, body.owner, Some(List(paramType)))
+          .withSpan(body.origin.span)
   }
 
   def show(using Context): String = {
@@ -607,6 +671,12 @@ case class FlatMapCpsTree(
 
   override def originType(using Context): Type =
     flatMapFun.body.originType
+
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    flatMapFun.body.valueType
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    copy(flatMapFun = flatMapFun.copy(body = flatMapFun.body.withExpectedType(expected)))
 
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree =
     copy(flatMapFun = flatMapFun.copy(body = flatMapFun.body.castOriginType(ntpe)))
@@ -633,7 +703,7 @@ case class FlatMapCpsTree(
       Apply(
         TypeApply(
           Select(tctx.cpsMonadRef, flatMapName),
-          List(TypeTree(flatMapSource.originType.widen), TypeTree(originType.widen))
+          List(TypeTree(flatMapSource.valueType), TypeTree(valueType))
         ),
         List(flatMapSource.transformed)
       ),
@@ -679,11 +749,14 @@ case class FlatMapCpsTreeArgument(
   def makeLambda(cpsTree: FlatMapCpsTree)(using Context, CpsTopLevelContext): Block = {
     val owner = cpsTree.owner
     val param = optParam.getOrElse {
-      val sym = newSymbol(owner, "_unused".toTermName, Flags.EmptyFlags, cpsTree.flatMapSource.originType.widen, Symbols.NoSymbol)
+      val sym = newSymbol(owner, "_unused".toTermName, Flags.EmptyFlags, cpsTree.flatMapSource.valueType, Symbols.NoSymbol)
       ValDef(sym, EmptyTree)
     }
     val transformedBody = body.transformed(using summon[Context].withOwner(body.owner), summon[CpsTopLevelContext])
-    TransformUtil.makeLambda(List(param), body.transformedType, owner, transformedBody, body.owner).withSpan(body.origin.span)
+    val paramType = MapCpsTreeArgument.boundParamType(param, cpsTree.flatMapSource.valueType)
+    TransformUtil
+      .makeLambda(List(param), body.transformedType, owner, transformedBody, body.owner, Some(List(paramType)))
+      .withSpan(body.origin.span)
   }
 
   def show(using Context): String =
@@ -791,7 +864,7 @@ case class LambdaCpsTree(
       if (newClosureType.exists && newClosureType <:< defn.PartialFunctionOf(WildcardType, WildcardType)) then
         (cpsBody.asyncKind, cpsBody.unpure) match
           case (AsyncKind.Sync, Some(m: Match)) =>
-            val resType = cpsBody.originType.widen
+            val resType = cpsBody.valueType
             cpy.Match(m)(
               m.selector,
               m.cases.map { cd =>
@@ -833,7 +906,7 @@ case class LambdaCpsTree(
         val mt = TransformUtil.lambdaMethodType(
           originParams,
           originParams.map(_.tpe.widen),
-          cpsBody.originType.widen
+          cpsBody.valueType
         )
         val meth = Symbols.newAnonFun(owner, mt)
         val closure = Closure(
@@ -841,7 +914,7 @@ case class LambdaCpsTree(
           tss => {
             val nBody = Apply(
               Apply(
-                TypeApply(awaitMethod, List(TypeTree(cpsBody.originType.widen))),
+                TypeApply(awaitMethod, List(TypeTree(cpsBody.valueType))),
                 List(cpsBody.transformed)
               ),
               List(
@@ -1064,6 +1137,12 @@ case class BlockBoundsCpsTree(internal: CpsTree) extends CpsTree {
   override def origin = internal.origin
   override def originType(using Context) = internal.originType
 
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    internal.valueType
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    copy(internal = internal.withExpectedType(expected))
+
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree =
     copy(internal = internal.castOriginType(ntpe))
 
@@ -1100,10 +1179,14 @@ case class BlockBoundsCpsTree(internal: CpsTree) extends CpsTree {
 
 }
 
+/** @param keptType
+  *   the value type, which is required where the value is used, see [[CpsTree.withExpectedType]]
+  */
 case class SelectTypeApplyTypedCpsTree(
     records: Seq[SelectTypeApplyTypedCpsTree.Operation],
     nested: CpsTree,
-    override val origin: Tree
+    override val origin: Tree,
+    keptType: Option[Type] = None
 ) extends CpsTree {
 
   override def owner = nested.owner
@@ -1113,12 +1196,22 @@ case class SelectTypeApplyTypedCpsTree(
   override def normalizeAsyncKind(using Context, CpsTopLevelContext): CpsTree = {
     val normalizedNested = nested.normalizeAsyncKind
     if (normalizedNested eq nested) then this
-    else SelectTypeApplyTypedCpsTree(records, normalizedNested, origin)
+    else SelectTypeApplyTypedCpsTree(records, normalizedNested, origin, keptType)
   }
 
   override def originType(using Context): Type =
     if (records.isEmpty) then nested.originType
     else records.last.originType
+
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    keptType.getOrElse(super.valueType)
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    nested.asyncKind match
+      case AsyncKind.AsyncLambda(_) => this
+      case _ =>
+        if (valueType <:< expected) then this
+        else copy(keptType = Some(expected))
 
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree = {
     if (ntpe =:= originType) then this
@@ -1131,7 +1224,7 @@ case class SelectTypeApplyTypedCpsTree(
         Apply(
           TypeApply(
             Select(tctx.cpsMonadRef, "pure".toTermName),
-            List(TypeTree(originType.widen))
+            List(TypeTree(valueType))
           ),
           List(prefixTerm(nested.unpure.get, AsyncKind.Sync))
         )
@@ -1139,15 +1232,15 @@ case class SelectTypeApplyTypedCpsTree(
         internalKind match
           case AsyncKind.Sync =>
             val paramSym =
-              newSymbol(owner, "xSelectTypeApplyCpsTree".toTermName, Flags.EmptyFlags, nested.originType.widen, Symbols.NoSymbol)
+              newSymbol(owner, "xSelectTypeApplyCpsTree".toTermName, Flags.EmptyFlags, nested.valueType, Symbols.NoSymbol)
             val param = ValDef(paramSym, EmptyTree)
-            val lambda = TransformUtil.makeLambda(List(param), originType.widen, owner, prefixTerm(ref(paramSym), kind), ctx.owner)
+            val lambda = TransformUtil.makeLambda(List(param), valueType, owner, prefixTerm(ref(paramSym), kind), ctx.owner)
             val mapName = "map".toTermName
             Apply(
               Apply(
                 TypeApply(
                   Select(tctx.cpsMonadRef, mapName),
-                  List(TypeTree(nested.originType.widen), TypeTree(originType.widen))
+                  List(TypeTree(nested.valueType), TypeTree(valueType))
                 ),
                 List(nested.transformed)
               ),
@@ -1174,13 +1267,13 @@ case class SelectTypeApplyTypedCpsTree(
     copy(nested = nested.applyRuntimeAwait(runtimeAwait))
 
   override def select(origin: Select)(using Context, CpsTopLevelContext): CpsTree =
-    copy(records = records.appended(SelectTypeApplyTypedCpsTree.OpSelect(origin)))
+    copy(records = records.appended(SelectTypeApplyTypedCpsTree.OpSelect(origin)), keptType = None)
 
   override def typed(origin: Typed)(using Context, CpsTopLevelContext): CpsTree =
-    copy(records = records.appended(SelectTypeApplyTypedCpsTree.OpTyped(origin)))
+    copy(records = records.appended(SelectTypeApplyTypedCpsTree.OpTyped(origin)), keptType = None)
 
   override def typeApply(origin: TypeApply)(using Context, CpsTopLevelContext): CpsTree =
-    copy(records = records.appended(SelectTypeApplyTypedCpsTree.OpTypeApply(origin)))
+    copy(records = records.appended(SelectTypeApplyTypedCpsTree.OpTypeApply(origin)), keptType = None)
 
   override def changeOwner(newOwner: Symbol)(using Context) =
     copy(nested = nested.changeOwner(newOwner))
@@ -1411,6 +1504,12 @@ case class CallChainSubstCpsTree(override val origin: Tree, override val owner: 
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext) = {
     finishChain().castOriginType(ntpe)
   }
+
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    finishChain().valueType
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    finishChain().withExpectedType(expected)
 
   override def transformed(using Context, CpsTopLevelContext): Tree = {
     finishChain().transformed

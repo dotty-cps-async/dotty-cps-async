@@ -83,7 +83,7 @@ class PhaseCps(settings: CpsPluginSettings, selectedNodes: SelectedNodes) extend
           val ctx1: Context = summon[Context].withOwner(tree.symbol)
           if (debugSettings.printCode) then Log.info(s"transformDefDefIntenal: ${tree.show}", 0, tree.srcPos)
           // Note: Preprocessing is handled in the macro (transformContextLambdaImpl) or in PhaseSelectAndGenerateShiftedMethods
-          val transformedRhs = RootTransform(tree.rhs, tree.symbol, 0)(using ctx1, tc).transformed
+          val transformedRhs = RootTransform(tree.rhs, tree.symbol, 0)(using ctx1, tc).withExpectedType(tree.tpt.tpe).transformed
           val nRhs = Block(monadValDef :: Nil, transformedRhs)(using ctx1)
           val adoptedRhs = Scaffolding.adoptUncpsedRhs(nRhs, tree.tpt.tpe, tc.monadType)
           val retval = cpy.DefDef(tree)(tree.name, tree.paramss, tree.tpt, adoptedRhs)
@@ -295,7 +295,7 @@ class PhaseCps(settings: CpsPluginSettings, selectedNodes: SelectedNodes) extend
     }
     val ddefCtx = ctx.withOwner(ddef.symbol)
     // Note: Preprocessing is already applied by the macro (asyncStage2Impl)
-    val nRhsCps = RootTransform(ddef.rhs, ddef.symbol, 0)(using ddefCtx, tctx)
+    val nRhsCps = RootTransform(ddef.rhs, ddef.symbol, 0)(using ddefCtx, tctx).withExpectedType(ddef.tpt.tpe)(using ddefCtx, tctx)
     val nRhsTerm = wrapTopLevelCpsTree(nRhsCps)(using ddefCtx, tctx)
     val nRhsType = nRhsTerm.tpe.widen
     val params = ddef.paramss.head.asInstanceOf[List[ValDef]]
@@ -418,7 +418,7 @@ class PhaseCps(settings: CpsPluginSettings, selectedNodes: SelectedNodes) extend
       Apply(
         TypeApply(
           Select(tctx.cpsMonadRef, "wrap".toTermName),
-          List(TypeTree(cpsTree.originType.widen))
+          List(TypeTree(cpsTree.valueType))
         ),
         List(unpure)
       ).withSpan(cpsTree.origin.span)
@@ -428,7 +428,7 @@ class PhaseCps(settings: CpsPluginSettings, selectedNodes: SelectedNodes) extend
       Apply(
         TypeApply(
           Select(tctx.cpsMonadRef, "flatWrap".toTermName),
-          List(TypeTree(cpsTree.originType.widen))
+          List(TypeTree(cpsTree.valueType))
         ),
         List(transformed)
       ).withSpan(cpsTree.origin.span)

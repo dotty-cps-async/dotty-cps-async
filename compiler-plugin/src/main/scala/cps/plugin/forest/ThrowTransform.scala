@@ -29,7 +29,7 @@ object ThrowTransform {
             //  CpsTree.unchangedPure(origin,
             CpsTree.impure(term, owner, genMonadError(term, cpsArg.unpure.get), AsyncKind.Sync)
           case AsyncKind.Async(internalKind) =>
-            val newSym = Symbols.newSymbol(owner, "xThrow".toTermName, Flags.EmptyFlags, cpsArg.originType.widen, coord = term.span)
+            val newSym = Symbols.newSymbol(owner, "xThrow".toTermName, Flags.EmptyFlags, cpsArg.valueType, coord = term.span)
             val nValDef = ValDef(newSym).withSpan(term.span)
             FlatMapCpsTree(
               term,
