@@ -162,7 +162,18 @@ trait RootTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       cpsCtx.log(s"runRoot.otpe = ${r.otpe.show}")
       cpsCtx.log(s"runRoot result: $r")
     }
-    r
+    withRequiredLiteralType(term, r, expectedType)
+
+  /** An async tree, which was built without the expected type (as an application: `lit(await(x))` with `def lit(i: Int): "a"`),
+    * is cast to the literal type or `this.type`, when the expected type requires it (#177). A sync tree is cast in the place,
+    * where it is put into the monad (a shifted lambda or by-name argument).
+    */
+  private def withRequiredLiteralType(term: Term, r: CpsTree, expectedType: Option[TypeRepr]): CpsTree =
+    if (expectedType.isEmpty || !r.isAsync || r.isLambda) then r
+    else
+      val required = TransformUtil.veryWiden(term.tpe, expectedType)
+      if (required =:= TransformUtil.veryWiden(term.tpe) || r.otpe =:= required) then r
+      else r.castOtpe(required)
 
   def runRootUneta(term: qctx.reflect.Term, muted: Boolean)(owner: Symbol): CpsTree = {
     // TODO: change cpsCtx to show nesting
