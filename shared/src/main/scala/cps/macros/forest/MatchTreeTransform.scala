@@ -21,17 +21,18 @@ trait MatchTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     if (cpsCtx.flags.debugLevel >= 15) then
       cpsCtx.log(s"matchTransform: matchTerm.tpe=${matchTerm.tpe}")
       cpsCtx.log(s"matchTransform: matchTerm.tpe.widen=${matchTerm.tpe.widen}")
-    val otpe = TransformUtil.veryWiden(matchTerm.tpe, Some(TypeRepr.of[CT]))
+    // the match is transformed with `CT`, when its type conforms to it, and so are the cases: they are put into the monad (#187)
+    val otpe = TransformUtil.veryWiden(matchTerm.tpe, Some(TypeRepr.of[CT]), asExpected = true)
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"matchTransform: otpe=${otpe}")
     val scrutinee = matchTerm.scrutinee
     val cpsScrutinee = runRoot(scrutinee)(owner)
-    val cpsCases = matchTerm.cases.map(caseDef => runRoot(caseDef.rhs, expectedType = Some(otpe))(owner))
+    val cpsCases = matchTerm.cases.map(caseDef => runRoot(caseDef.rhs, expectedType = Some(otpe), asExpected = true)(owner))
     val asyncCases = cpsCases.exists(_.isAsync)
     val changedCases = cpsCases.exists(_.isChanged)
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"matchTransform: asyncCases=${asyncCases}, changedCases=${changedCases}")
     val nCases = if (asyncCases) {
       (matchTerm.cases zip cpsCases).map { (old, cpstree) =>
-        CaseDef.copy(old)(old.pattern, old.guard, cpstree.castOtpe(otpe).transformed)
+        CaseDef.copy(old)(old.pattern, old.guard, cpstree.castOtpeInMonad(otpe).transformed)
       }
     } else if (changedCases) {
       (matchTerm.cases zip cpsCases).map { (old, cpstree) =>

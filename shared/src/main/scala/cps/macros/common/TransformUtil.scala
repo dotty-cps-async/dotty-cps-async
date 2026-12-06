@@ -246,21 +246,24 @@ object TransformUtil:
     *     type, #166.)
     *   - false: the type of a tree, which was built with type `tp` (as the type arguments of `map` / `flatMap`): literal types and
     *     `this.type` in it were kept, when the tree was built, and they are kept.
+    * @param asExpected
+    *   the term is put into the monad as `F[expected]`: the body of a shifted lambda (`f: A => F[B]`) or a shifted by-name argument.
+    *   Then the term is transformed with `expected` itself, when its type conforms to it (`Circle | Square` with expected `Shape`):
+    *   with an invariant `F`, `F[Circle | Square]` does not conform to `F[Shape]`, and a cast would be an additional `map` (#187).
+    *   (Not for a term which is bound to a val, as a usual argument: there the narrower type costs nothing.)
     */
   def veryWiden(using qctx: Quotes)(
       tp: qctx.reflect.TypeRepr,
       expected: Option[qctx.reflect.TypeRepr] = None,
-      widenLiterals: Boolean = true
+      widenLiterals: Boolean = true,
+      asExpected: Boolean = false
   ): qctx.reflect.TypeRepr =
     import quotes.reflect._
     // the type of a kept literal or `this.type` `t`
     def kept(t: TypeRepr): Option[TypeRepr] =
       if (!widenLiterals) then Some(t)
       else expected.filter(e => t <:< e && !(tp.widen <:< e)).map(e => if (usableAsTermType(e)) then e else t)
-    // not with singleton types of terms (`"a" | x.type`: transformed terms do not keep them) or with references to parameters
-    def usableAsTermType(e: TypeRepr): Boolean =
-      veryWiden(e, widenLiterals = false) <:< e && !hasFreeParamRefs(e)
-    tp match
+    val own = tp match
       case OrType(lhs, rhs) =>
         val nLhs = veryWiden(lhs, expected, widenLiterals)
         val nRhs = veryWiden(rhs, expected, widenLiterals)
@@ -271,6 +274,14 @@ object TransformUtil:
         tp.widenTermRefByName match
           case declared @ (ConstantType(_) | ThisType(_)) => kept(declared).getOrElse(tp.widen)
           case _                                          => tp.widen
+    if (asExpected) then expected.filter(e => own <:< e && usableAsTermType(e)).getOrElse(own)
+    else own
+
+  /** `e` can be the type, with which a term is transformed: not with singleton types of terms (`"a" | x.type`: transformed terms
+    * do not keep them) or with references to parameters.
+    */
+  def usableAsTermType(using Quotes)(e: quotes.reflect.TypeRepr): Boolean =
+    veryWiden(e, widenLiterals = false) <:< e && !hasFreeParamRefs(e)
 
   /** `tp` refers to the parameters of a method or of a type lambda, which is not a part of `tp`: as the type of a parameter, which
     * depends on the other parameters of its method (`y: x.type | "a"` in `def f(x: AnyRef, y: x.type | "a")`).

@@ -77,6 +77,8 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
             case other                  => other
           }
         )
+      // a by-name argument is put into the monad with the expected type, when the call is shifted (#187)
+      val isByName = !acc.inRepeat && paramsDescriptor.isByName(acc.paramIndex)
       t match {
         case tr @ Typed(r @ Repeated(rargs, tpt), tpt1) =>
           // TODO: in nested context
@@ -109,12 +111,18 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
         case lambda @ Lambda(params, body) =>
           // mb, this will not work, for expressions, which return block.
           //  look's like somewhere in future, better add 'shifted' case to CpsExpr
-          // the declared result type of the lambda is expected (#177)
-          val cpsBody = runRoot(body, expectedType = TransformUtil.lambdaResultType(lambda))(owner)
+          // the result type of the parameter is expected, and the body is transformed with it (#187); otherwise the declared
+          // result type of the lambda is expected (#177)
+          val expectedResultType = parameterResultType(expectedType, body.tpe)
+          val cpsBody = expectedResultType match
+            case Some(_) => runRoot(body, expectedType = expectedResultType, asExpected = true)(owner)
+            case None    => runRoot(body, expectedType = TransformUtil.lambdaResultType(lambda))(owner)
+          // a body which is a lambda (a curried function) is not transformed with the expected type
+          val resultType = expectedResultType.filter(_ => !cpsBody.isLambda)
           val nextRecord = if (paramsDescriptor.isByName(acc.paramIndex)) {
             throw MacroError("passing lamda as byName params is not supported yet", posExpr(t))
           } else {
-            ApplyArgLambdaRecord(lambda, acc.posIndex, cpsBody, None, None, isInMonad(body.tpe), owner)
+            ApplyArgLambdaRecord(lambda, acc.posIndex, cpsBody, None, None, isInMonad(body.tpe), owner, resultType)
           }
           acc.advance(nextRecord)
         case namedArg @ NamedArg(name, arg) =>
@@ -135,7 +143,7 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
             val nested = buildApplyArgRecord(paramsDescriptor, body, acc.copy(records = IndexedSeq.empty))(owner).records.head
             acc.advance(nested)
           else
-            runInlined(inlined, expectedType)(owner) match
+            runInlined(inlined, expectedType, asExpected = isByName)(owner) match
               case inlined @ InlinedCpsTree(inlineOwner, origin, binding, cpsNested) =>
                 val nested = buildCpsTreeApplyArgRecord(
                   paramsDescriptor,
@@ -151,11 +159,26 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
           if cpsCtx.flags.debugLevel >= 15 then
             cpsCtx.log(s"paramType=${paramsDescriptor.paramType(acc.paramIndex)}")
             cpsCtx.log(s"byName=${paramsDescriptor.isByName(acc.paramIndex)}")
-          val termCpsTree = runRoot(t, expectedType = expectedType)(owner)
+          val termCpsTree = runRoot(t, expectedType = expectedType, asExpected = isByName)(owner)
           buildCpsTreeApplyArgRecord(paramsDescriptor, t, termCpsTree, acc, expectedType)(owner)
 
       }
     }
+
+    /** The result type of the function (or partial function) type `expectedType` of a parameter, when the body of a lambda
+      * argument (of type `bodyType`) can be transformed with it: the shifted lambda is `A => F[B]` for the parameter `f: A => B`,
+      * and the type of the body can be narrower than `B` (#187). Not for a body in the monad (`x => { await(a); Future(x) }`):
+      * such a lambda can be unshifted, with the type of its body.
+      */
+    def parameterResultType(expectedType: Option[TypeRepr], bodyType: TypeRepr): Option[TypeRepr] =
+      expectedType
+        .filter(_ => !isInMonad(bodyType))
+        .map(_.dealias)
+        .collect {
+          case ft @ AppliedType(_, targs) if ft.isFunctionType                        => targs.last
+          case AppliedType(tycon, List(_, out)) if tycon <:< partialFunctionType => out
+        }
+        .filter(e => TransformUtil.veryWiden(bodyType, Some(e), asExpected = true) =:= e)
 
     /** @param expectedType the expected type, with which `termCpsTree` was built */
     def buildCpsTreeApplyArgRecord(
@@ -175,7 +198,7 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
       // the classification of a sync argument (see `termIsNoOrderDepended`), computed once
       lazy val syncPurity: Option[QualifierPurity] =
         if (termCpsTree.isAsync) then None else Some(QualifierPurity.of(using qctx)(t))
-      if (paramsDescriptor.isByName(acc.paramIndex)) acc.advance(ApplyArgByNameRecord(t, acc.posIndex, termCpsTree, None, None, TransformUtil.veryWiden(t.tpe, expectedType)))
+      if (paramsDescriptor.isByName(acc.paramIndex)) acc.advance(ApplyArgByNameRecord(t, acc.posIndex, termCpsTree, None, None, TransformUtil.veryWiden(t.tpe, expectedType, asExpected = true)))
       else if (syncPurity.contains(QualifierPurity.PurePath)) then
         if (!termCpsTree.isChanged) then
           val nullChecks = QualifierPurity.nullChecks(using qctx)(t)
@@ -196,7 +219,10 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
       else if (termCpsTree.isLambda)
         termCpsTree match
           case AsyncLambdaCpsTree(owner, originLambda, params, cpsBody, otpe) =>
-            val nextRecord = ApplyArgLambdaRecord(originLambda, acc.posIndex, cpsBody, None, None, isInMonad(otpe), owner)
+            // the body was transformed without the type of the parameter
+            val resultType = parameterResultType(expectedType, cpsBody.otpe).filter(_ => !cpsBody.isLambda)
+            val nextRecord =
+              ApplyArgLambdaRecord(originLambda, acc.posIndex, cpsBody, None, None, isInMonad(otpe), owner, resultType)
             acc.advance(nextRecord)
           case BlockCpsTree(blockOowner, prevs, last) =>
             // TODO: create instance of ApplyArgLambdaBlockRecord
