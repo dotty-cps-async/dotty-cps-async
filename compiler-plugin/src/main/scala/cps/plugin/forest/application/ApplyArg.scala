@@ -173,10 +173,14 @@ object ApplyArg {
                 case _ =>
                   // the val has the type of the argument, not of the parameter: a macro of the called method can check it
                   // (`f"${await(x)}%03d"`: the parameter is `Any*`), a dependent parameter type refers to the method's parameters
-                  val sym = newSymbol(owner, paramName, Flags.EmptyFlags, cpsExpr.originType.widen, NoSymbol)
-                  val optRhs = cpsExpr.unpure
-                  val valDef = ValDef(sym.asTerm, optRhs.getOrElse(EmptyTree).changeOwner(cpsExpr.owner, sym))
-                  PlainApplyArg(paramName, paramType.widen, cpsExpr, Some(valDef), isDirectContext, named)
+                  // (but the type of the parameter, when it requires a literal or a singleton type: `s: "a" | "b"`, see
+                  // `CpsTree.withExpectedType`).
+                  val cpsValue =
+                    if (paramType.existsPart(_.isInstanceOf[ParamRef])) then cpsExpr else cpsExpr.withExpectedType(paramType)
+                  val sym = newSymbol(owner, paramName, Flags.EmptyFlags, cpsValue.valueType, NoSymbol)
+                  val optRhs = cpsValue.unpure
+                  val valDef = ValDef(sym.asTerm, optRhs.getOrElse(EmptyTree).changeOwner(cpsValue.owner, sym))
+                  PlainApplyArg(paramName, paramType.widen, cpsValue, Some(valDef), isDirectContext, named)
     Log.trace(s"creating arg for expr: ${expr.show}, resut=${retval.show}", nesting)
     retval
   }

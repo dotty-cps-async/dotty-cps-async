@@ -25,9 +25,11 @@ object ValDefTransform {
           val newValDef = cpy.ValDef(term)(name = term.name, tpt = term.tpt, rhs = cpsRhs.unpure.get)
           CpsTree.pure(term, owner, newValDef)
       case AsyncKind.Async(_) =>
+        // the value is bound to the val itself (or to a parameter, which is assigned to the var): it has the declared type
+        val cpsValue = cpsRhs.withExpectedType(term.tpt.tpe)
         val mapCpsTreeArgument = if (true && term.symbol.flags.is(Flags.Mutable)) then
           val paramSym =
-            Symbols.newSymbol(owner, ("p" + term.name).toTermName, Flags.EmptyFlags, term.tpt.tpe.widen, coord = term.symbol.coord)
+            Symbols.newSymbol(owner, ("p" + term.name).toTermName, Flags.EmptyFlags, cpsValue.valueType, coord = term.symbol.coord)
           val paramValDef = ValDef(paramSym, EmptyTree)
           val nValDef = cpy.ValDef(term)(term.name, term.tpt, ref(paramValDef.symbol).withSpan(term.span))
           MapCpsTreeArgument(
@@ -44,7 +46,7 @@ object ValDefTransform {
         val retval = MapCpsTree(
           term,
           owner,
-          cpsRhs.changeOwner(owner),
+          cpsValue.changeOwner(owner),
           mapCpsTreeArgument
         )
         retval

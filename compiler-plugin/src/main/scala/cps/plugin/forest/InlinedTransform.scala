@@ -60,7 +60,7 @@ object InlinedTransform {
       case AsyncKind.Sync =>
         AdoptedValDefChange(None, tail)
       case AsyncKind.Async(v) =>
-        val idSym = Symbols.newSymbol(owner, "xId".toTermName, Flags.EmptyFlags, tail.originType.widen, Symbols.NoSymbol)
+        val idSym = Symbols.newSymbol(owner, "xId".toTermName, Flags.EmptyFlags, tail.valueType, Symbols.NoSymbol)
         val idVal = ValDef(idSym)
         val idRef = ref(idSym)
         val nextCpsTree = FlatMapCpsTree(
@@ -446,7 +446,7 @@ object InlinedTransform {
               val newSym =
                 Symbols.newSymbol(owner, newName, Flags.Method | Flags.Synthetic, ExprType(cpsed.transformedType.widen))
               val newDef = DefDef(newSym, cpsed.transformed.changeOwner(cpsed.owner, newSym))
-              AsyncDefBindingRecord(d, newDef, kind, cpsed.originType.widen)
+              AsyncDefBindingRecord(d, newDef, kind, cpsed.valueType)
         case _ =>
           throw new CpsTransformException(
             s"only valdefs and defs without parameters are supported in inlined bindings, we have ${b}",

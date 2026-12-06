@@ -241,7 +241,7 @@ object ApplyTransform {
           val nullChecks = if (evaluatedBeforeArgs) then QualifierBinding.nullChecks(qual) else Nil
           nullChecks.foldRight(call)((check, next) => QualifierBinding.withBinding(fullOrigin, owner, check, next))
       case AsyncKind.Async(internalKind) =>
-        val valDefSym = newSymbol(owner, "xApplySelect".toTermName, Flags.EmptyFlags, cpsObj.originType.widen, Symbols.NoSymbol)
+        val valDefSym = newSymbol(owner, "xApplySelect".toTermName, Flags.EmptyFlags, cpsObj.valueType, Symbols.NoSymbol)
         val valDef = ValDef(valDefSym, EmptyTree).withSpan(appTerm.span)
         val valRef = ref(valDefSym)
         val synFun0 = Select(valRef, Types.TermRef(cpsObj.originType, sel.symbol))
@@ -339,7 +339,7 @@ object ApplyTransform {
         val syncFun = cpsFun.unpure.get
         parseSyncFunApplication(appTerm, owner, nesting, syncFun, argss, callMode)
       case AsyncKind.Async(internalKind) =>
-        val valDefSym = newSymbol(owner, "xApplyFun".toTermName, Flags.EmptyFlags, cpsFun.originType.widen, Symbols.NoSymbol)
+        val valDefSym = newSymbol(owner, "xApplyFun".toTermName, Flags.EmptyFlags, cpsFun.valueType, Symbols.NoSymbol)
         val valDef = ValDef(valDefSym, EmptyTree).withSpan(appTerm.span)
         val valRef = ref(valDefSym)
         val appCpsTree = parseSyncFunApplication(appTerm, owner, nesting, valRef, argss, callMode)

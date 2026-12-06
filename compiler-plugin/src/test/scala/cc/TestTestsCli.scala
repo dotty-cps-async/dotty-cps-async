@@ -65,4 +65,13 @@ class TestTestsCli {
   @Test def splicedSeqPlugin(): Unit =
     TestsCli.check(splicedSeq, usePlugin = true, expectedOutput = Some("Ok\n"))
 
+  // https://github.com/dotty-cps-async/dotty-cps-async/issues/167
+  val literalWiden = "t2026_12_06_literal_widen"
+
+  @Test def literalWidenMacro(): Unit =
+    TestsCli.check(literalWiden, usePlugin = false, expectedOutput = Some("Ok\n"))
+
+  @Test def literalWidenPlugin(): Unit =
+    TestsCli.check(literalWiden, usePlugin = true, expectedOutput = Some("Ok\n"))
+
 }

@@ -39,7 +39,7 @@ object MatchTransform {
                   CpsTree.opaqueAsyncLambda(term, owner, res, bodyKind)
           case AsyncKind.Async(internalKind) =>
             val nSym =
-              Symbols.newSymbol(owner, "xMathSelect".toTermName, Flags.EmptyFlags, selectorCps.originType.widen, Symbols.NoSymbol)
+              Symbols.newSymbol(owner, "xMathSelect".toTermName, Flags.EmptyFlags, selectorCps.valueType, Symbols.NoSymbol)
             val nValDef = ValDef(nSym).withSpan(selector.span)
             val nSelector = restoreUncheckedAnnotations(selector, ref(nSym))
             casesAsyncKind match

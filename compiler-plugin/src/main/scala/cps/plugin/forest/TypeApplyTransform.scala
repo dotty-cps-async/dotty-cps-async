@@ -18,7 +18,7 @@ object TypeApplyTransform {
     val funCps = RootTransform(taTerm.fun, owner, nesting + 1)
     val newOp = SelectTypeApplyTypedCpsTree.OpTypeApply(taTerm)
     funCps match
-      case SelectTypeApplyTypedCpsTree(records, nested, fcpsOrigin) =>
+      case SelectTypeApplyTypedCpsTree(records, nested, fcpsOrigin, _) =>
         SelectTypeApplyTypedCpsTree(records.appended(newOp), nested, taTerm)
       case _ =>
         val records = IndexedSeq(newOp)
