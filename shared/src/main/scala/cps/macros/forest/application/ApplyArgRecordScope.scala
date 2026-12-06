@@ -312,7 +312,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
         cpsBody.syncOrigin match
           case Some(syncBody) =>
             if (cpsBody.isChanged) then
-              val mt = TransformUtil.lambdaMethodType(methodKind, params, lambdaResultType(syncBody.tpe.widen))
+              val mt = TransformUtil.lambdaMethodType(methodKind, params, rebuiltResultType(syncBody.tpe.widen))
               rebuildLambda(mt, params, syncBody)
             else term
           case None =>
@@ -329,7 +329,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
                   val nBody = topMatch(cpsBody.transformed) match
                     case Some(m) if isPartialFunction => mapCases(m, flatten)
                     case _                            => flatten(cpsBody.transformed)
-                  val mt = TransformUtil.lambdaMethodType(methodKind, params, lambdaResultType(bodyType))
+                  val mt = TransformUtil.lambdaMethodType(methodKind, params, rebuiltResultType(bodyType))
                   rebuildLambda(mt, params, nBody)
                 case _ =>
                   throw MacroError(s"F[?] expected, we have ${bodyType.show}", term.asExpr)
@@ -355,7 +355,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
     /** Result type of the rebuilt lambda: for a SAM type (also a partial function) the result type of the original method, so
       * that it agrees with the closure type.
       */
-    private def lambdaResultType(bodyType: TypeRepr): TypeRepr =
+    private def rebuiltResultType(bodyType: TypeRepr): TypeRepr =
       originClosureType.map(_._2).getOrElse(bodyType)
 
     /** Lambda with the parameters of the original one and the new body; a SAM type (also a partial function) keeps the closure
