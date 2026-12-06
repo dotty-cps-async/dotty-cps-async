@@ -183,6 +183,16 @@ object ApplyArg {
 
 }
 
+object ExprApplyArg {
+
+  /** The result type of a partial function type. */
+  def partialFunctionResultType(tp: Type)(using Context): Option[Type] =
+    tp.baseType(defn.PartialFunctionClass) match
+      case AppliedType(_, List(_, res)) => Some(res)
+      case _                            => None
+
+}
+
 sealed trait ExprApplyArg extends ApplyArg {
 
   def expr: CpsTree
@@ -225,7 +235,13 @@ sealed trait ExprApplyArg extends ApplyArg {
           false
     }
 
-    val result = canBeUnshifted(tpe.widen)
+    // a partial function literal with the result in the monad: `flatten` is applied in each case
+    // (https://github.com/dotty-cps-async/dotty-cps-async/issues/159)
+    // (only the argument itself: a partial function, returned from a lambda, is not unshifted)
+    def partialFunctionResultInMonad(tp: Type): Boolean =
+      expr.isInstanceOf[LambdaCpsTree] && ExprApplyArg.partialFunctionResultType(tp).exists(isAsync)
+
+    val result = canBeUnshifted(tpe.widen) || partialFunctionResultInMonad(tpe.widen)
     result
 
   }
@@ -372,10 +388,44 @@ case class PlainApplyArg(
       nTree
     }
 
+    // ExpandSAMs builds `isDefinedAt` and `applyOrElse` of a partial function from the cases of the match in the closure
+    // body, so `flatten` is applied in each case and the match stays on top: the flattened match would be defined everywhere
+    // (https://github.com/dotty-cps-async/dotty-cps-async/issues/159, in macros: #157)
+    // The match is found as in `ExpandSAMs.partialFunRHS`: a body which is not a match (possibly in braces) is wrapped
+    // into `case _ =>` there, so it is defined everywhere and is flattened as a whole.
+    def flattenCases(tree: Tree): Option[Tree] =
+      tree match
+        case m: Match =>
+          Some(cpy.Match(m)(m.selector, m.cases.map(cd => cpy.CaseDef(cd)(body = applyFlatten(cd.body)))))
+        case Block(Nil, inner) => flattenCases(inner)
+        case _                 => None
+
+    @tailrec
+    def isTopMatch(tree: Tree): Boolean =
+      tree match
+        case m: Match          => true
+        case Block(Nil, inner) => isTopMatch(inner)
+        case _                 => false
+
+    def isPartialFunction(tp: Type): Boolean =
+      tp.exists && tp.derivesFrom(defn.PartialFunctionClass)
+
     expr match
       case LambdaCpsTree(origin, owner, originDefDef, closureType, cpsBody) =>
         val meth = Symbols.newAnonFun(owner, originDefDef.tpe.widen)
-        val nBody = applyFlatten(cpsBody.transformed)
+        val transformedBody = cpsBody.transformed
+        val nBody =
+          if isPartialFunction(closureType) then
+            flattenCases(transformedBody).getOrElse {
+              if isTopMatch(originDefDef.rhs) then
+                // flatten of the whole body would make the partial function defined everywhere
+                throw CpsTransformException(
+                  s"Can't unshift partial function: the transformed body is not a match: ${transformedBody.show}",
+                  origin.srcPos
+                )
+              applyFlatten(transformedBody)
+            }
+          else applyFlatten(transformedBody)
         val closure = Closure(
           meth,
           { tss =>
