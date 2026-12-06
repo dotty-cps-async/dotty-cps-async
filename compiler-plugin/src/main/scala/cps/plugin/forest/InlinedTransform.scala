@@ -22,7 +22,14 @@ object InlinedTransform {
 
     def generateFlatMap(tail: CpsTree, owner: Symbol)(using Context, CpsTopLevelContext): Option[CpsTree]
 
-    def substitute(tree: Tree, treeMap: BinginsTreeMap, ctx: Context)(using CpsTopLevelContext): Option[Tree]
+    /** The replacement of `proxy.apply[targs](args)`, where `proxy` is a reference to the origin of this record;
+      * `args` are already substituted.
+      */
+    def substituteApply(tree: Tree, targs: List[Tree], args: => List[Tree])(using Context, CpsTopLevelContext): Option[Tree] =
+      None
+
+    /** The replacement of a reference to the origin of this record, which is not the function of an application. */
+    def substituteRef(tree: Ident)(using Context, CpsTopLevelContext): Option[Tree] = None
 
   }
 
@@ -31,7 +38,6 @@ object InlinedTransform {
       Some(origin)
     }
     def generateFlatMap(tail: CpsTree, owner: Symbol)(using Context, CpsTopLevelContext): Option[CpsTree] = None
-    def substitute(tree: Tree, treeMap: BinginsTreeMap, ctx: Context)(using CpsTopLevelContext): Option[Tree] = None
   }
 
   case class SyncChangedBindingRecord(origin: ValOrDefDef, newValDef: ValOrDefDef) extends BindingRecord {
@@ -39,16 +45,9 @@ object InlinedTransform {
       Some(newValDef)
     }
     def generateFlatMap(tail: CpsTree, owner: Symbol)(using Context, CpsTopLevelContext): Option[CpsTree] = None
-    override def substitute(tree: Tree, treeMap: BinginsTreeMap, ctx: Context)(using CpsTopLevelContext): Option[Tree] = {
-      given Context = ctx
-      if (origin.symbol == newValDef.symbol)
-        None
-      else
-        tree match
-          case x: Ident if (x.symbol == origin.symbol) =>
-            Some(ref(newValDef.symbol))
-          case other => None
-    }
+    override def substituteRef(tree: Ident)(using Context, CpsTopLevelContext): Option[Tree] =
+      if (origin.symbol == newValDef.symbol) None
+      else Some(ref(newValDef.symbol))
   }
 
   case class AdoptedValDefChange(asyncLambdaValDef: Option[ValDef], adoptedRhs: CpsTree)
@@ -117,10 +116,14 @@ object InlinedTransform {
           Some(retval)
     }
 
-    override def substitute(tree: Tree, treeMap: BinginsTreeMap, ctx: Context)(using CpsTopLevelContext): Option[Tree] = {
-      given Context = ctx
-      asyncLambdaValDef.flatMap(nValDef => substituteAsyncLambdaRef(tree, origin, nValDef.symbol, treeMap))
-    }
+    override def substituteApply(tree: Tree, targs: List[Tree], args: => List[Tree])(using
+        Context,
+        CpsTopLevelContext
+    ): Option[Tree] =
+      asyncLambdaValDef.map(nValDef => asyncLambdaApply(nValDef.symbol, tree, targs, args))
+
+    override def substituteRef(tree: Ident)(using Context, CpsTopLevelContext): Option[Tree] =
+      asyncLambdaValDef.map(nValDef => asyncLambdaValue(origin, nValDef.symbol, tree))
 
   }
 
@@ -135,66 +138,50 @@ object InlinedTransform {
 
     override def generateFlatMap(tail: CpsTree, owner: Symbol)(using Context, CpsTopLevelContext): Option[CpsTree] = None
 
-    override def substitute(tree: Tree, treeMap: BinginsTreeMap, ctx: Context)(using CpsTopLevelContext): Option[Tree] = {
-      given Context = ctx
+    override def substituteApply(tree: Tree, targs: List[Tree], args: => List[Tree])(using
+        Context,
+        CpsTopLevelContext
+    ): Option[Tree] =
       kind match
-        case AsyncKind.AsyncLambda(_) =>
-          substituteAsyncLambdaRef(tree, origin, newDef.symbol, treeMap)
-        case _ =>
-          tree match
-            case id: Ident if (id.symbol == origin.symbol) =>
-              Some(insertAwait(ref(newDef.symbol).withSpan(tree.span), rhsType))
-            case _ => None
-    }
+        case AsyncKind.AsyncLambda(_) => Some(asyncLambdaApply(newDef.symbol, tree, targs, args))
+        case _                        => None
+
+    override def substituteRef(tree: Ident)(using Context, CpsTopLevelContext): Option[Tree] =
+      kind match
+        case AsyncKind.AsyncLambda(_) => Some(asyncLambdaValue(origin, newDef.symbol, tree))
+        case _ => Some(insertAwait(ref(newDef.symbol).withSpan(tree.span), rhsType))
 
   }
 
-  /** Substitute a use of the proxy `origin` of an async lambda by the use of the transformed proxy `newSym`:
-    * `origin.apply(args)` to `await(newSym.apply(args))`, `origin` as a value to a lambda, which awaits the application.
-    */
-  def substituteAsyncLambdaRef(tree: Tree, origin: ValOrDefDef, newSym: Symbol, treeMap: BinginsTreeMap)(using
-      ctx: Context,
-      tctx: CpsTopLevelContext
-  ): Option[Tree] = {
-    // the inliner puts references to proxies into `Inlined(EmptyTree, Nil, proxy)`
-    def isOriginRef(t: Tree): Boolean = t match
-      case Inlined(EmptyTree, Nil, expansion) => isOriginRef(expansion)
-      case id: Ident                          => id.symbol == origin.symbol
-      case _                                  => false
-    tree match {
-      case Apply(TypeApply(sel @ Select(obj, applyName), targs), args) if (isOriginRef(obj) && applyName == "apply".toTermName) =>
-        val nArgs = args.map(treeMap.transform(_))
-        val nSelect = Select(ref(newSym), "apply".toTermName)
-        val nTree = Apply(TypeApply(nSelect, targs), nArgs)
-        Some(insertAwait(nTree, tree.tpe.widen))
-      case Apply(Select(obj, applyName), args) if (isOriginRef(obj) && applyName == "apply".toTermName) =>
-        val nArgs = args.map(treeMap.transform(_))
-        val nSelect = Select(ref(newSym), "apply".toTermName)
-        val nTree = Apply(nSelect, nArgs)
-        Some(insertAwait(nTree, tree.tpe.widen))
-      case id: Ident if (id.symbol == origin.symbol) =>
-        // the proxy as a function value: `(x1, ... xN) => await(proxy$async.apply(x1, ... xN))`
-        origin.tpt.tpe.widen.member(StdNames.nme.apply).info match
-          case mt: MethodType =>
-            val meth = Symbols.newAnonFun(ctx.owner, mt)
-            val closure = Closure(
-              meth,
-              tss => {
-                val args = tss.head
-                val nTree = Apply(Select(ref(newSym), StdNames.nme.apply), args)
-                insertAwait(nTree, mt.instantiate(args.map(_.tpe)).widen)
-              }
-            )
-            Some(closure.withSpan(tree.span))
-          case other =>
-            throw CpsTransformException(
-              s"function type expected for ${origin.symbol.show}, we have ${other.show}",
-              tree.srcPos
-            )
-      case _ =>
-        None
-    }
+  /** `proxy.apply[targs](args)` for the proxy of an async lambda: `await(newSym.apply[targs](args))`. */
+  def asyncLambdaApply(newSym: Symbol, tree: Tree, targs: List[Tree], args: List[Tree])(using
+      Context,
+      CpsTopLevelContext
+  ): Tree = {
+    val nSelect = Select(ref(newSym), StdNames.nme.apply)
+    val nFun = if (targs.isEmpty) nSelect else TypeApply(nSelect, targs)
+    insertAwait(Apply(nFun, args), tree.tpe.widen)
   }
+
+  /** The proxy `origin` of an async lambda as a function value: `(x1, ... xN) => await(newSym.apply(x1, ... xN))`. */
+  def asyncLambdaValue(origin: ValOrDefDef, newSym: Symbol, tree: Ident)(using ctx: Context, tctx: CpsTopLevelContext): Tree =
+    origin.tpt.tpe.widen.member(StdNames.nme.apply).info match
+      case mt: MethodType =>
+        val meth = Symbols.newAnonFun(ctx.owner, mt)
+        val closure = Closure(
+          meth,
+          tss => {
+            val args = tss.head
+            val nTree = Apply(Select(ref(newSym), StdNames.nme.apply), args)
+            insertAwait(nTree, mt.instantiate(args.map(_.tpe)).widen)
+          }
+        )
+        closure.withSpan(tree.span)
+      case other =>
+        throw CpsTransformException(
+          s"function type expected for ${origin.symbol.show}, we have ${other.show}",
+          tree.srcPos
+        )
 
   def insertAwait(tree: Tree, tpe: Type)(using ctx: Context, tctx: CpsTopLevelContext): Tree = {
     val awaitSym = Symbols.requiredMethod("cps.await")
@@ -207,10 +194,31 @@ object InlinedTransform {
     ).withSpan(tree.span)
   }
 
-  class BinginsTreeMap(records: List[BindingRecord])(using CpsTopLevelContext) extends TreeMap {
+  /** Substitutes the uses of the proxies with changed bindings. A use refers to one proxy, so the record is found by the
+    * symbol of the proxy.
+    */
+  class BindingsTreeMap(records: List[BindingRecord])(using Context, CpsTopLevelContext) extends TreeMap {
+
+    private val recordsByOrigin: Map[Symbol, BindingRecord] =
+      records.collect { case r if !r.isInstanceOf[UnchangedBindingRecord] => r.origin.symbol -> r }.toMap
+
+    /** A reference to a proxy: the inliner puts references to proxies into `Inlined(EmptyTree, Nil, proxy)`. */
+    private object ProxyRef {
+      def unapply(tree: Tree)(using Context): Option[BindingRecord] = tree match
+        case Inlined(EmptyTree, Nil, expansion) => unapply(expansion)
+        case id: Ident                          => recordsByOrigin.get(id.symbol)
+        case _                                  => None
+    }
 
     override def transform(tree: Tree)(using ctx: Context): Tree = {
-      val changed = records.collectFirst(Function.unlift(x => x.substitute(tree, this, ctx)))
+      val changed = tree match
+        case Apply(TypeApply(Select(ProxyRef(record), name), targs), args) if name == StdNames.nme.apply =>
+          record.substituteApply(tree, targs, args.map(transform(_)))
+        case Apply(Select(ProxyRef(record), name), args) if name == StdNames.nme.apply =>
+          record.substituteApply(tree, Nil, args.map(transform(_)))
+        case id: Ident =>
+          recordsByOrigin.get(id.symbol).flatMap(_.substituteRef(id))
+        case _ => None
       changed.getOrElse(super.transform(tree))
     }
 
@@ -447,7 +455,7 @@ object InlinedTransform {
       }
     }
 
-    val bindingsTreeMap = new BinginsTreeMap(records)
+    val bindingsTreeMap = new BindingsTreeMap(records)
     // the owner of closures, which are created for references to proxies
     val changedExpansion = bindingsTreeMap.transform(inlinedTerm.expansion)(using summon[Context].withOwner(owner))
 
