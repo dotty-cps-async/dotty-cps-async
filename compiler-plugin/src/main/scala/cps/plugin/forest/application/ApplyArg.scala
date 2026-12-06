@@ -112,6 +112,11 @@ object ApplyArg {
 
   }
 
+  private def isInlineOrErasedParam(paramType: Type)(using Context): Boolean =
+    paramType match
+      case AnnotatedType(_, an) => an.symbol == defn.InlineParamAnnot || an.symbol == defn.ErasedParamAnnot
+      case _                    => false
+
   def apply(
       expr: Tree,
       paramName: TermName,
@@ -141,9 +146,10 @@ object ApplyArg {
           named,
           enclosingInlined
         )
-      case Typed(seq, rtp) if isRepeatedParamType(rtp) =>
+      case Typed(seq, rtp) if isRepeatedParamType(rtp) && !isInlineOrErasedParam(paramType) =>
         // a spliced sequence `xs*`: the sequence is the argument, the call gets it with `*`
-        // (https://github.com/dotty-cps-async/dotty-cps-async/issues/183)
+        // (https://github.com/dotty-cps-async/dotty-cps-async/issues/183).
+        // (an argument of an inline or erased parameter is not evaluated before the call: it is handled below, as before)
         val nested = ApplyArg(seq, paramName, seq.tpe.widen, isByName, isDirectContext, owner, None, nesting)
         SplicedSeqApplyArg(nested, rtp, expr, named)
       case _ =>

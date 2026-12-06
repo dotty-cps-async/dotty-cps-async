@@ -3,8 +3,7 @@ package cps
 import scala.concurrent.*
 import scala.concurrent.ExecutionContext.Implicits.global
 
-import org.junit.{Test, Ignore}
-import org.junit.Assert.*
+import org.junit.Test
 
 import cps.monads.{*, given}
 import cps.testconfig.given

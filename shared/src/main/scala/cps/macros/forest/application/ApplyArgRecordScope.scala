@@ -550,7 +550,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
   case class ApplyArgSplicedSeqRecord(term: Typed, nested: ApplyArgRecord) extends ApplyArgRecord {
 
     private def splice(seq: Term): Term =
-      if (seq eq term.expr) then term else Typed(seq, term.tpt)
+      if (seq eq term.expr) then term else Typed.copy(term)(seq, term.tpt)
 
     def index: Int = nested.index
     def hasShiftedLambda: Boolean = nested.hasShiftedLambda
