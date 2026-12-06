@@ -32,7 +32,7 @@ trait MatchTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"matchTransform: asyncCases=${asyncCases}, changedCases=${changedCases}")
     val nCases = if (asyncCases) {
       (matchTerm.cases zip cpsCases).map { (old, cpstree) =>
-        CaseDef.copy(old)(old.pattern, old.guard, cpstree.castOtpe(otpe).transformed)
+        CaseDef.copy(old)(old.pattern, old.guard, cpstree.castOtpeInMonad(otpe).transformed)
       }
     } else if (changedCases) {
       (matchTerm.cases zip cpsCases).map { (old, cpstree) =>

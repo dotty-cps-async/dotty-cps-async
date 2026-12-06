@@ -66,7 +66,28 @@ class TestNarrowerAsyncArgResult {
 
   @Test def testSyncLambdaWithAsyncByName() = {
     FutureCompleter(foldedOption(r, None).map(x => assert(x == Circle(1), s"x=$x")))
+  }
+
+  @Test def testSyncLambdaWithAsyncByNameNotUsed() = {
     FutureCompleter(foldedOption(r, Some(2)).map(x => assert(x == Square(2), s"x=$x")))
+  }
+
+  @Test def testBodyInMonad() = {
+    val c = async[Future] {
+      List(1, 2).map[Any](x => { await(r()); Future.successful(x) })
+    }
+    FutureCompleter(c.map(x => assert(x.forall(_.isInstanceOf[Future[?]]), s"x=$x")))
+  }
+
+  @Test def testMatchWithAwaitCases() = {
+    val c = async[Future] {
+      List(1, 2).map[Any](x =>
+        x match
+          case 1 => await(r())
+          case _ => await(r()) + 1
+      )
+    }
+    FutureCompleter(c.map(x => assert(x == List(1, 2), s"x=$x")))
   }
 
   @Test def testAwaitAsLastInBlock() = {

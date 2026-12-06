@@ -317,8 +317,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
             else term
           case None =>
             if (existsLambdaUnshift) then
-              // the type, with which the body is transformed
-              val bodyType = resultType.getOrElse(body.tpe.widen)
+              val bodyType = body.tpe.widen
               bodyType.asType match
                 case '[Nothing] =>
                   throw MacroError(s"Can't unshift lambda with Nothing type: ${bodyType.show}", posExpr(term))
