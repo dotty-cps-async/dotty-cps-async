@@ -50,8 +50,12 @@ sealed trait CpsTree {
 
   def transformed(using Context, CpsTopLevelContext): Tree
 
+  /** `F[valueType]`, or the shifted function type (`A => F[B]`) of an async lambda. (A value of a function type is `F[A => B]`.)
+    */
   def transformedType(using Context, CpsTopLevelContext): Type =
-    CpsTransformHelper.cpsTransformedType(valueType, tctx.monadType)
+    asyncKind match
+      case AsyncKind.AsyncLambda(_) => CpsTransformHelper.cpsTransformedType(originType, tctx.monadType)
+      case _                        => tctx.monadType.appliedTo(valueType)
 
   def asyncKind(using Context, CpsTopLevelContext): AsyncKind
 
@@ -221,7 +225,7 @@ case class PureCpsTree(
     keptType.getOrElse(super.valueType)
 
   override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
-    if (valueType <:< expected) then this
+    if (valueType <:< expected || !(term.tpe <:< expected)) then this
     else copy(keptType = Some(expected))
 
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree = {
@@ -1207,11 +1211,18 @@ case class SelectTypeApplyTypedCpsTree(
     keptType.getOrElse(super.valueType)
 
   override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
-    nested.asyncKind match
-      case AsyncKind.AsyncLambda(_) => this
-      case _ =>
-        if (valueType <:< expected) then this
-        else copy(keptType = Some(expected))
+    if (valueType <:< expected) then this
+    else
+      // the term, which is put into the monad: with an async `nested`, it is rebuilt on a parameter with the value type of
+      // `nested` (`x.self` for `await(fa).self`, where `def self: this.type`)
+      val term = nested.asyncKind match
+        case AsyncKind.Sync => unpure
+        case kind @ AsyncKind.Async(AsyncKind.Sync) =>
+          val param = newSymbol(owner, "xSelectTypeApplyCpsTree".toTermName, Flags.EmptyFlags, nested.valueType, Symbols.NoSymbol)
+          Some(prefixTerm(ref(param), kind))
+        case _ => None
+      if (term.exists(_.tpe <:< expected)) then copy(keptType = Some(expected))
+      else this
 
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree = {
     if (ntpe =:= originType) then this

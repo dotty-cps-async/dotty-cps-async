@@ -9,6 +9,8 @@
 //  - `if` / `match` with literal branches (an inferred union `1 | 2`): the plugin built the monadic tree with `Int`, but
 //    bound it as `1 | 2`.
 // `CompletableFuture` is an invariant monad: `F[String]` does not conform to `F["a" | "b"]`.
+// Also a value of a function type (`F[Int => Int]`, not a shifted lambda). (Plugin only: direct-style functions, a selection
+// with a singleton type of a term from an awaited value, #179 in the macro: compiler-plugin/testdata/set26literalWiden.)
 
 import cps.*
 import cps.monads.{*, given}
@@ -173,5 +175,13 @@ def pick(s: "a" | "b"): Boolean = s == "b"
     cur.name
   }
   assert(runCF(c20) == "a", "c20")
+
+  val c21 = async[Future] {
+    val h: Int => Int = _ + 1
+    val g = if (await(Future.successful(true))) { await(Future.successful(1)); h } else h
+    await(Future.successful(2))
+    g
+  }
+  assert(run(c21)(1) == 2, "c21")
 
   println("Ok")

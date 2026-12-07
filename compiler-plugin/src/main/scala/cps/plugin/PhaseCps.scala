@@ -83,9 +83,10 @@ class PhaseCps(settings: CpsPluginSettings, selectedNodes: SelectedNodes) extend
           val ctx1: Context = summon[Context].withOwner(tree.symbol)
           if (debugSettings.printCode) then Log.info(s"transformDefDefIntenal: ${tree.show}", 0, tree.srcPos)
           // Note: Preprocessing is handled in the macro (transformContextLambdaImpl) or in PhaseSelectAndGenerateShiftedMethods
-          val transformedRhs = RootTransform(tree.rhs, tree.symbol, 0)(using ctx1, tc).withExpectedType(tree.tpt.tpe).transformed
+          val cpsRhs = RootTransform(tree.rhs, tree.symbol, 0)(using ctx1, tc).withExpectedType(tree.tpt.tpe)
+          val transformedRhs = cpsRhs.transformed
           val nRhs = Block(monadValDef :: Nil, transformedRhs)(using ctx1)
-          val adoptedRhs = Scaffolding.adoptUncpsedRhs(nRhs, tree.tpt.tpe, tc.monadType)
+          val adoptedRhs = Scaffolding.adoptUncpsedRhs(nRhs, cpsRhs.valueType, tc.monadType)
           val retval = cpy.DefDef(tree)(tree.name, tree.paramss, tree.tpt, adoptedRhs)
           if (debugSettings.printCode) then Log.info(s"transformDefDefInternal: transformed: ${retval.show}", 0, tree.srcPos)
           retval
