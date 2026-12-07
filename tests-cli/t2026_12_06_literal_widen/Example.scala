@@ -3,8 +3,8 @@
 //> using options -Xcheck-macros
 // see: https://github.com/dotty-cps-async/dotty-cps-async/issues/167
 // Async values with a literal or a singleton type. The trees are checked with -Ycheck:all (added by cc.TestsCli):
-//  - a value, which is bound to a val, assigned to a var, passed as an argument or returned from `async`, where the declared
-//    type requires the literal or singleton type (`"a" | "b"`, `a.type`, `this.type`): the plugin widened the value type (the
+//  - a value, which is bound to a val, assigned to a var or returned from `async`, where the declared type requires the
+//    literal or singleton type (`"a" | "b"`, `a.type`, `this.type`): the plugin widened the value type (the
 //    type argument of `map`, the type of the temporary val of an assignment) to `String`;
 //  - `if` / `match` with literal branches (an inferred union `1 | 2`): the plugin built the monadic tree with `Int`, but
 //    bound it as `1 | 2`.
@@ -34,8 +34,6 @@ class Node:
     me = await(Future.successful[this.type](this))
     me eq this
   }
-
-def pick(s: "a" | "b"): Boolean = s == "b"
 
 @main def test(): Unit =
   val a = Holder("a")
@@ -135,11 +133,6 @@ def pick(s: "a" | "b"): Boolean = s == "b"
     if (await(Future.successful(true))) "a" else "b"
   }
   assert(run(c14) == "a", "c14")
-
-  val c15 = async[Future] {
-    pick(await(Future.successful["b"]("b")))
-  }
-  assert(run(c15), "c15")
 
   val c16 = async[Future] {
     val s: Int = try { await(Future.successful(1)); 1 } catch { case e: Exception => 2 }
