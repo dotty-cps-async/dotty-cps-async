@@ -74,4 +74,13 @@ class TestTestsCli {
   @Test def literalWidenPlugin(): Unit =
     TestsCli.check(literalWiden, usePlugin = true, expectedOutput = Some("Ok\n"))
 
+  // https://github.com/dotty-cps-async/dotty-cps-async/issues/191
+  val inlineLambdaResult = "t2026_12_07_inline_lambda_result"
+
+  @Test def inlineLambdaResultMacro(): Unit =
+    TestsCli.check(inlineLambdaResult, usePlugin = false, expectedOutput = Some("List(6, 6, List(4, 5), 10)\n"))
+
+  @Test def inlineLambdaResultPlugin(): Unit =
+    TestsCli.check(inlineLambdaResult, usePlugin = true, expectedOutput = Some("List(6, 6, List(4, 5), 10)\n"))
+
 }
