@@ -58,6 +58,17 @@ class Test18Loom {
     )
   }
 
+  @Test
+  def testPartialFunctionArg() = {
+    compileAndRunTestAfterCommon("testdata/set18loom/m5", "cpsloomtest.TestPartialFunctionArg",
+      DotcInvocationArgs(checkAll = true,
+        extraDotcArgs = List(
+          // "-Vprint:rssh.cps"
+        )
+      )
+    )
+  }
+
 
 }
 
