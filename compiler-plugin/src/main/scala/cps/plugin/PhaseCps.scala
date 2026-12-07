@@ -42,7 +42,7 @@ class PhaseCps(settings: CpsPluginSettings, selectedNodes: SelectedNodes) extend
   }
 
   override def transformDefDef(tree: tpd.DefDef)(using Context): tpd.Tree = {
-    selectedNodes.getDefDefRecord(tree.symbol) match
+    selectedNodes.getDefDefRecord(tree.symbol).orElse(selectCopyBeforeCps(tree)) match
       case Some(selectRecord) if (!selectRecord.internal) =>
         try transformDefDefInternal(tree, selectRecord, None)
         catch
@@ -52,6 +52,21 @@ class PhaseCps(settings: CpsPluginSettings, selectedNodes: SelectedNodes) extend
             throw ex
       case _ =>
         tree
+  }
+
+  /** A copy of a selected method made after the select phase (by the Inlining phase: a local method in an inline lambda
+    * argument or in the body of an inline method), with a new symbol: it has the `CpsTransformed` annotation, but it is not in
+    * `selectedNodes`. (Copies made in this phase, when the plugin builds a new lambda, are made from transformed trees and
+    * are not visited here.)
+    */
+  private def selectCopyBeforeCps(tree: DefDef)(using Context): Option[DefDefSelectRecord] = {
+    if (tree.symbol.annotations.nonEmpty && tree.symbol.hasAnnotation(Symbols.requiredClass("cps.plugin.annotation.CpsTransformed")))
+    then
+      SelectedNodes.detectDefDefSelectKind(tree).flatMap { kind =>
+        selectedNodes.addDefDef(tree.symbol, kind)
+        selectedNodes.getDefDefRecord(tree.symbol)
+      }
+    else None
   }
 
   def transformDefDefInternal(
