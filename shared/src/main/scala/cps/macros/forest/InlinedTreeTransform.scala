@@ -99,7 +99,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
             s.copy(newBindings = vx :: s.newBindings)
       x match
         case vx @ ValDef(name, tpt, Some(rhs)) =>
-          checkLambdaDef(rhs) match
+          bareLambda(rhs) match
             case Some(lambda) =>
               lambdaBinding(s, vx, name, tpt, rhs, lambda)
             case None =>
@@ -170,7 +170,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                       }
         case dx @ DefDef(name, Nil, tpt, Some(rhs)) =>
           // the proxy of a by-name parameter
-          checkLambdaDef(rhs) match
+          bareLambda(rhs) match
             case Some(lambda) =>
               lambdaBinding(s, dx, name, tpt, rhs, lambda)
             case None =>
@@ -270,7 +270,8 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                               // `{ val f = proxy; (x1, ... xN) => await(f.apply(x1, ... xN)) }`, a block with an async
                               // lambda as the result, is not supported as a value
                               throw MacroError(
-                                "async lambda, which is the result of an inline call in a by-name argument of an inline method, can be only applied, not used as a function value",
+                                "async lambda, which is the result of an inline call in a by-name argument of an inline method, " +
+                                  "can be only applied, not used as a function value",
                                 posExprs(binding.oldRhs)
                               )
                             val mt =
@@ -331,15 +332,17 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     if (origin.bindings.isEmpty) then cpsBody
     else InlinedCpsTree(owner, origin, funValDefs.newBindings.reverse, cpsBody)
 
-  /** The lambda, which is the right part of a proxy, also in a block without statements or in an inlined term without
-    * bindings. An inlined term with bindings (the call of an inline method, which returns a lambda) is transformed as a
-    * whole: its bindings can be async, and the lambda refers to them (#191).
+  /** The lambda, which is `term` itself or is in wrappers without definitions (a block without statements, an inlined term
+    * without bindings): the proxy with `term` as the right part can be built from the lambda alone. A lambda in an inlined
+    * term with bindings (the call of an inline method, which returns a lambda) is not bare: the lambda refers to the bindings,
+    * which can be async, so the inlined term is transformed as a whole, and the lambda is found in the result by
+    * [[proxyAsyncLambda]] (#191).
     */
-  def checkLambdaDef(term: Term): Option[Term] =
+  def bareLambda(term: Term): Option[Term] =
     term match
-      case Block(List(), expr)       => checkLambdaDef(expr)
+      case Block(List(), expr)       => bareLambda(expr)
       case lt @ Lambda(params, body) => Some(lt)
-      case Inlined(call, Nil, body)  => checkLambdaDef(body)
+      case Inlined(call, Nil, body)  => bareLambda(body)
       case _                         => None
 
   /** The async lambda, which is the value of a proxy: the lambda itself, or the result of an inlined term (the call of an
