@@ -402,20 +402,6 @@ case class PlainApplyArg(
     // (https://github.com/dotty-cps-async/dotty-cps-async/issues/159, in macros: #157)
     // The match is found as in `ExpandSAMs.partialFunRHS`: a body which is not a match (possibly in braces) is wrapped
     // into `case _ =>` there, so it is defined everywhere and is flattened as a whole.
-    def flattenCases(tree: Tree): Option[Tree] =
-      tree match
-        case m: Match =>
-          Some(cpy.Match(m)(m.selector, m.cases.map(cd => cpy.CaseDef(cd)(body = applyFlatten(cd.body)))))
-        case Block(Nil, inner) => flattenCases(inner)
-        case _                 => None
-
-    @tailrec
-    def isTopMatch(tree: Tree): Boolean =
-      tree match
-        case m: Match          => true
-        case Block(Nil, inner) => isTopMatch(inner)
-        case _                 => false
-
     def isPartialFunction(tp: Type): Boolean =
       tp.exists && tp.derivesFrom(defn.PartialFunctionClass)
 
@@ -424,15 +410,13 @@ case class PlainApplyArg(
         val meth = Symbols.newAnonFun(owner, originDefDef.tpe.widen)
         val transformedBody = cpsBody.transformed
         val nBody =
-          if isPartialFunction(closureType) then
-            flattenCases(transformedBody).getOrElse {
-              if isTopMatch(originDefDef.rhs) then
-                // flatten of the whole body would make the partial function defined everywhere
-                throw CpsTransformException(
-                  s"Can't unshift partial function: the transformed body is not a match: ${transformedBody.show}",
-                  origin.srcPos
-                )
-              applyFlatten(transformedBody)
+          if isPartialFunction(closureType) && TransformUtil.isTopMatch(originDefDef.rhs) then
+            TransformUtil.mapTopMatchCases(transformedBody)(applyFlatten).getOrElse {
+              // flatten of the whole body would make the partial function defined everywhere
+              throw CpsTransformException(
+                s"Can't unshift partial function: the transformed body is not a match: ${transformedBody.show}",
+                origin.srcPos
+              )
             }
           else applyFlatten(transformedBody)
         val closure = Closure(

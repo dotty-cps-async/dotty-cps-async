@@ -888,20 +888,40 @@ case class LambdaCpsTree(
           cpsBody.valueType
         )
         val meth = Symbols.newAnonFun(owner, mt)
+        def applyAwait(tree: Tree): Tree =
+          Apply(
+            Apply(
+              TypeApply(awaitMethod, List(TypeTree(cpsBody.valueType))),
+              List(tree)
+            ),
+            List(
+              tctx.cpsNonDirectContext
+            )
+          ).withSpan(tree.span)
+        // ExpandSAMs builds `isDefinedAt` and `applyOrElse` of a partial function from the cases of the match in the closure
+        // body, so `await` is applied in each case and the match stays on top
+        // (https://github.com/dotty-cps-async/dotty-cps-async/issues/197)
+        val transformedBody = cpsBody.transformed
+        val isPartialFunction = originClosureType.exists && originClosureType.derivesFrom(defn.PartialFunctionClass)
+        val nBody =
+          if (isPartialFunction && TransformUtil.isTopMatch(originDefDef.rhs)) then
+            TransformUtil.mapTopMatchCases(transformedBody)(applyAwait).getOrElse {
+              // await of the whole body would make the partial function defined everywhere
+              throw CpsTransformException(
+                s"Can't apply runtime await to partial function: the transformed body is not a match: ${transformedBody.show}",
+                origin.srcPos
+              )
+            }
+          else applyAwait(transformedBody)
+        // the type of a function or a context function is not kept: the new method is a plain one, as before.
+        val closureType =
+          if (defn.isFunctionType(originClosureType) || defn.isContextFunctionType(originClosureType)) then NoType
+          else originClosureType
         val closure = Closure(
           meth,
-          tss => {
-            val nBody = Apply(
-              Apply(
-                TypeApply(awaitMethod, List(TypeTree(cpsBody.valueType))),
-                List(cpsBody.transformed)
-              ),
-              List(
-                tctx.cpsNonDirectContext
-              )
-            )
-            TransformUtil.substParams(nBody, originParams, tss.head).changeOwner(cpsBody.owner, meth)
-          }
+          tss => TransformUtil.substParams(nBody, originParams, tss.head).changeOwner(cpsBody.owner, meth),
+          Nil,
+          closureType
         )
         CpsTree.pure(origin, owner, closure)
       case AsyncKind.AsyncLambda(internalAsync) =>

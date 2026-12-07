@@ -1,5 +1,7 @@
 package cps.plugin
 
+import scala.annotation.tailrec
+
 import dotty.tools.dotc.*
 import core.*
 import core.Decorators.*
@@ -83,6 +85,25 @@ object TransformUtil {
     )
     retval
   }
+
+  /** Is the tree a match, possibly in braces: the form, from which `ExpandSAMs.partialFunRHS` takes the cases of a partial
+    * function (other body is wrapped into `case _ =>` there, so it is defined everywhere).
+    */
+  @tailrec
+  def isTopMatch(tree: Tree)(using Context): Boolean =
+    tree match
+      case m: Match          => true
+      case Block(Nil, inner) => isTopMatch(inner)
+      case _                 => false
+
+  /** Apply `f` to the body of each case of the top match (see `isTopMatch`); None if the tree is not a top match.
+    */
+  def mapTopMatchCases(tree: Tree)(f: Tree => Tree)(using Context): Option[Tree] =
+    tree match
+      case m: Match =>
+        Some(cpy.Match(m)(m.selector, m.cases.map(cd => cpy.CaseDef(cd)(body = f(cd.body)))))
+      case Block(Nil, inner) => mapTopMatchCases(inner)(f)
+      case _                 => None
 
   /** `widen`, which works also inside an inferred (soft) union: the type of `if` / `match` with literals (`1 | 2` is `Int`). A
     * union, which is written by the user (`"a" | "b"`), is left as it is, as by `widen`.
