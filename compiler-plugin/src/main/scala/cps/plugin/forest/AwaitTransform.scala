@@ -50,9 +50,18 @@ object AwaitTransform {
           List(internalTerm)
         )
 
+    // The awaited tree is `G[A]`. With an invariant `G`, `G[a.type]` or `G[1]` is not `G[<widened A>]`: then `A` itself
+    // is the type of the value (#201).
+    def awaited(tree: Tree, internalKind: AsyncKind): CpsTree =
+      val gType = gMonadType.tpe
+      val keptType =
+        if (gType.appliedTo(aType.tpe) <:< gType.appliedTo(TransformUtil.realWiden(aType.tpe))) then None
+        else Some(aType.tpe)
+      AsyncTermCpsTree(term, owner, tree, internalKind, keptType)
+
     val retval = internalCpsTree.asyncKind match
       case AsyncKind.Sync =>
-        CpsTree.impure(term, owner, convertToGMonad(internalCpsTree.unpure.get), AsyncKind.Sync)
+        awaited(convertToGMonad(internalCpsTree.unpure.get), AsyncKind.Sync)
       case ik @ AsyncKind.Async(ik1) =>
         val gInternalCpsTree = if (fMonadType.tpe =:= gMonadType.tpe) then {
           internalCpsTree
@@ -61,7 +70,7 @@ object AwaitTransform {
         }
         val monadRef = Select(gMonadContext, "monad".toTermName)
         val nTerm = Apply(TypeApply(Select(monadRef, "flatten".toTermName), List(aType)), List(gInternalCpsTree.transformed))
-        CpsTree.impure(term, owner, nTerm, ik1)
+        awaited(nTerm, ik1)
       case AsyncKind.AsyncLambda(_) =>
         throw CpsTransformException("cpsAwait is not supported for async lambdas", term.srcPos)
 

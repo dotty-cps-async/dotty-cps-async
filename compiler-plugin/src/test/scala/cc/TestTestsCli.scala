@@ -83,4 +83,13 @@ class TestTestsCli {
   @Test def inlineLambdaResultPlugin(): Unit =
     TestsCli.check(inlineLambdaResult, usePlugin = true, expectedOutput = Some("List(6, 6, List(4, 5), 10, 4)\n"))
 
+  // https://github.com/dotty-cps-async/dotty-cps-async/issues/201
+  val awaitSingletonInvariant = "t2026_12_07_await_singleton_invariant"
+
+  @Test def awaitSingletonInvariantMacro(): Unit =
+    TestsCli.check(awaitSingletonInvariant, usePlugin = false, expectedOutput = Some("Ok\n"))
+
+  @Test def awaitSingletonInvariantPlugin(): Unit =
+    TestsCli.check(awaitSingletonInvariant, usePlugin = true, expectedOutput = Some("Ok\n"))
+
 }

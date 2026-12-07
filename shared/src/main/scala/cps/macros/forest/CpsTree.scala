@@ -151,6 +151,31 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
 
     def empty: CpsTree = EmptyCpsTree
 
+  /** The source type of an awaited tree of type `tpe`, see [[AwaitSyncCpsTree]]: `awaitType` is the type of `await` (`A` for
+    * `F[A]`), `otpe` - its widening.
+    */
+  def awaitedSourceType(tpe: TypeRepr, awaitType: TypeRepr, otpe: TypeRepr): Option[TypeRepr] =
+    val fType = TypeRepr.of[F]
+    if (tpe <:< fType.appliedTo(List(otpe)) || !(tpe <:< fType.appliedTo(List(awaitType)))) then None
+    else Some(awaitType)
+
+  /** The first argument of `map` / `flatMap` over `prev` and the type of its value: the awaited tree itself with its source type
+    * (see [[AwaitSyncCpsTree]]), otherwise `transformed` with the widened type.
+    */
+  def monadSource(prev: CpsTree, wPrevOtpe: TypeRepr, transformed: => Term): (Term, TypeRepr) =
+    prev match
+      case AwaitSyncCpsTree(_, origin, _, Some(sourceType)) => (origin, sourceType)
+      case _                                                => (transformed, wPrevOtpe)
+
+  /** `t`, which is awaited with type `awaitType` (`F[awaitType]`), as `F[<widened awaitType>]`: with an invariant `F` and a
+    * singleton type of a term (`F[a.type]`) this is a `map` (#201).
+    */
+  def widenAwaited(owner: Symbol, t: Term, awaitType: TypeRepr): Term =
+    val otpe = TransformUtil.veryWiden(awaitType, widenLiterals = false)
+    awaitedSourceType(t.tpe, awaitType, otpe) match
+      case None             => t
+      case Some(sourceType) => AwaitSyncCpsTree(owner, t, otpe, Some(sourceType)).castOtpe(otpe).transformed
+
   case class PureCpsTree(override val owner: Symbol, origin: qctx.reflect.Statement, isChanged: Boolean = false) extends CpsTree:
 
     def isAsync = false
@@ -212,7 +237,8 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
       origin match
         case t: Term =>
           // `t` is `F[newOtpe]`: a literal type or `this.type` is kept in it
-          AwaitSyncCpsTree(owner, t, TransformUtil.veryWiden(newOtpe, widenLiterals = false))
+          val otpe = TransformUtil.veryWiden(newOtpe, widenLiterals = false)
+          AwaitSyncCpsTree(owner, t, otpe, awaitedSourceType(t.tpe, newOtpe, otpe))
         case s =>
           BlockCpsTree(owner, Queue(s), CpsTree.empty.applyAwait(newOtpe))
 
@@ -297,7 +323,13 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
     def applyAwait(newOtpe: TypeRepr): CpsTree =
       AwaitAsyncCpsTree(this, newOtpe)
 
-  case class AwaitSyncCpsTree(val owner: Symbol, val origin: Term, val otpe: TypeRepr) extends AsyncCpsTree:
+  /** @param sourceType
+    *   `Some(A)`, when `origin` is `F[A]`, which is not `F[otpe]`: `F` is invariant and `A` is a singleton type of a term
+    *   (`F[a.type]`), which `otpe` does not keep (#201). Then `map` / `flatMap` are applied with `A`, and a cast (also to `otpe`
+    *   itself) is a `map`.
+    */
+  case class AwaitSyncCpsTree(val owner: Symbol, val origin: Term, val otpe: TypeRepr, val sourceType: Option[TypeRepr] = None)
+      extends AsyncCpsTree:
 
     def isLambda = false
 
@@ -305,17 +337,29 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
       origin
     }
 
+    override def rtpe: TypeRepr =
+      sourceType match
+        case Some(a) => TypeRepr.of[F].appliedTo(List(a))
+        case None    => super.rtpe
+
     def castOtpe(newOtpe: TypeRepr): CpsTree =
-      if (otpe =:= newOtpe) then this
+      if (otpe =:= newOtpe) then
+        if (sourceType.isEmpty) then this
+        else monadMap(x => x, newOtpe)
       else monadMap(x => Typed(x, Inferred(newOtpe)), newOtpe)
 
     override def inCake[F1[_], T1, C1 <: CpsMonadContext[F1]](
         otherCake: TreeTransformScope[F1, T1, C1]
     ): otherCake.AwaitSyncCpsTree =
-      otherCake.AwaitSyncCpsTree(otherCake.adoptSymbol(owner), otherCake.adopt(origin), otherCake.adoptType(otpe))
+      otherCake.AwaitSyncCpsTree(
+        otherCake.adoptSymbol(owner),
+        otherCake.adopt(origin),
+        otherCake.adoptType(otpe),
+        sourceType.map(otherCake.adoptType(_))
+      )
 
     override def changeOwner(newOwner: Symbol): AwaitSyncCpsTree =
-      AwaitSyncCpsTree(newOwner, origin.changeOwner(newOwner), otpe)
+      AwaitSyncCpsTree(newOwner, origin.changeOwner(newOwner), otpe, sourceType)
 
   case class AwaitAsyncCpsTree(val nested: CpsTree, val otpe: TypeRepr) extends AsyncCpsTree:
 
@@ -324,7 +368,7 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
     def isLambda: Boolean = false
 
     def transformed: Term =
-      FlatMappedCpsTree(nested, (t: Term) => t, otpe).transformed
+      FlatMappedCpsTree(nested, (t: Term) => widenAwaited(owner, t, otpe), otpe).transformed
 
     def castOtpe(ntpe: TypeRepr): CpsTree =
       if (otpe =:= ntpe)
@@ -361,10 +405,11 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
     def transformed: Term = {
       val untmapTerm = cpsCtx.monad.asTerm.select(mapSymbol)
       val wPrevOtpe = TransformUtil.veryWiden(prev.otpe, widenLiterals = false)
-      val tmapTerm = untmapTerm.appliedToTypes(List(wPrevOtpe, otpe))
+      val (source, sourceType) = monadSource(prev, wPrevOtpe, prev.transformed)
+      val tmapTerm = untmapTerm.appliedToTypes(List(sourceType, otpe))
       val r = tmapTerm.appliedToArgss(
         List(
-          List(prev.transformed.changeOwner(Symbol.spliceOwner)),
+          List(source.changeOwner(Symbol.spliceOwner)),
           List(
             Lambda(
               owner,
@@ -383,7 +428,7 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
     }
 
     override def applyAwait(newOtpe: TypeRepr): CpsTree =
-      FlatMappedCpsTree(prev, op, newOtpe)
+      FlatMappedCpsTree(prev, t => widenAwaited(owner, op(t), newOtpe), newOtpe)
 
     def castOtpe(newOtpe: TypeRepr): CpsTree =
       if (otpe =:= newOtpe) then this
@@ -425,10 +470,11 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
       val wPrevOtpe = TransformUtil.veryWiden(prev.otpe, widenLiterals = false)
       // val wOtpe = otpe.widen
       val wOtpe = TransformUtil.veryWiden(otpe, widenLiterals = false)
-      val tpFlatMapTerm = untpFlatMapTerm.appliedToTypes(List(wPrevOtpe, wOtpe))
+      val (source, sourceType) = monadSource(prev, wPrevOtpe, prev.castOtpe(wPrevOtpe).transformed)
+      val tpFlatMapTerm = untpFlatMapTerm.appliedToTypes(List(sourceType, wOtpe))
       val r = tpFlatMapTerm.appliedToArgss(
         List(
-          List(prev.castOtpe(wPrevOtpe).transformed.changeOwner(Symbol.spliceOwner)),
+          List(source.changeOwner(Symbol.spliceOwner)),
           List(
             Lambda(
               this.owner,
@@ -962,7 +1008,7 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
               nestOrigin match
                 case nestTerm: Term => PureCpsTree(owner, apply(nestTerm), isChanged).transformed
                 case s              => Block(List(s), PureCpsTree(owner, apply(unitTerm), isChanged).transformed)
-        case AwaitSyncCpsTree(nestOwner, nestOrigin, nestOtpe) =>
+        case AwaitSyncCpsTree(nestOwner, nestOrigin, nestOtpe, nestSourceType) =>
           try nested.monadMap(t => apply(t), otpe).transformed
           catch
             case ex: Throwable =>
@@ -1051,7 +1097,9 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
     override def applyAwait(newOtpe: TypeRepr): CpsTree =
       nested.syncOrigin match
         case Some(t) =>
-          AwaitSyncCpsTree(owner, apply(t), newOtpe)
+          val awaited = apply(t)
+          val sourceType = awaitedSourceType(awaited.tpe, newOtpe, TransformUtil.veryWiden(newOtpe, widenLiterals = false))
+          AwaitSyncCpsTree(owner, awaited, newOtpe, sourceType)
         case None =>
           AwaitSyncCpsTree(owner, transformed, otpe).applyAwait(newOtpe)
 
