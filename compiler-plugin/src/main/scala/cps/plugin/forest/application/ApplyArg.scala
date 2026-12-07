@@ -238,8 +238,17 @@ sealed trait ExprApplyArg extends ApplyArg {
     // a partial function literal with the result in the monad: `flatten` is applied in each case
     // (https://github.com/dotty-cps-async/dotty-cps-async/issues/159)
     // (only the argument itself: a partial function, returned from a lambda, is not unshifted)
+    // The literal can be the result of a block with statements (#196).
+    @tailrec
+    def isLambdaLiteral(expr: CpsTree): Boolean =
+      expr match
+        case _: LambdaCpsTree             => true
+        case BlockBoundsCpsTree(internal) => isLambdaLiteral(internal)
+        case SeqCpsTree(_, _, _, last)    => isLambdaLiteral(last)
+        case _                            => false
+
     def partialFunctionResultInMonad(tp: Type): Boolean =
-      expr.isInstanceOf[LambdaCpsTree] && ExprApplyArg.partialFunctionResultType(tp).exists(isAsync)
+      isLambdaLiteral(expr) && ExprApplyArg.partialFunctionResultType(tp).exists(isAsync)
 
     val result = canBeUnshifted(tpe.widen) || partialFunctionResultInMonad(tpe.widen)
     result
@@ -410,7 +419,7 @@ case class PlainApplyArg(
     def isPartialFunction(tp: Type): Boolean =
       tp.exists && tp.derivesFrom(defn.PartialFunctionClass)
 
-    expr match
+    def unshift(expr: CpsTree): Tree = expr match
       case LambdaCpsTree(origin, owner, originDefDef, closureType, cpsBody) =>
         val meth = Symbols.newAnonFun(owner, originDefDef.tpe.widen)
         val transformedBody = cpsBody.transformed
@@ -436,6 +445,13 @@ case class PlainApplyArg(
           closureType
         )
         closure
+      case BlockBoundsCpsTree(internal) =>
+        unshift(internal)
+      // the statements of a block are evaluated once, before the lambda
+      // (https://github.com/dotty-cps-async/dotty-cps-async/issues/196)
+      case seq @ SeqCpsTree(origin, owner, prevs, last) =>
+        if prevs.isEmpty then unshift(last)
+        else Block(seq.unpureStats, unshift(last).changeOwner(last.owner, owner)).withSpan(origin.span)
       case _ =>
         val lambdaTree = expr.transformed
         TransformUtil.methodTypeFromFunctionType(tpe, origin.srcPos) match
@@ -455,6 +471,8 @@ case class PlainApplyArg(
             closure
           case None =>
             throw CpsTransformException(s"Can't extract methd type from ${tpe.show}", expr.origin.srcPos)
+
+    unshift(expr)
 
   }
 

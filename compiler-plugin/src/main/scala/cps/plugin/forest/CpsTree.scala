@@ -314,53 +314,28 @@ case class SeqCpsTree(
   override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree =
     SeqCpsTree(origin, owner, prevs, last.castOriginType(ntpe))
 
+  // The statements stay before the last element, also when it is a lambda: they are evaluated once, with the block,
+  // and the lambda keeps its closure type (as a partial function).
+  // (https://github.com/dotty-cps-async/dotty-cps-async/issues/196, #210)
   override def unpure(using Context, CpsTopLevelContext) = {
     if (prevs.isEmpty) then last.unpure
     else
       last.asyncKind match
-        case AsyncKind.Sync =>
-          val stats = prevs.map { t =>
-            t.unpure.get.changeOwner(t.owner, owner)
-          }.toList
-          Some(Block(stats, last.unpure.get.changeOwner(last.owner, owner)).withSpan(origin.span))
-        case AsyncKind.AsyncLambda(_) =>
-          last.unpure.map(etaExpand).map(_.withSpan(origin.span))
+        case AsyncKind.Sync | AsyncKind.AsyncLambda(_) =>
+          last.unpure.map(tlast => Block(unpureStats, tlast.changeOwner(last.owner, owner)).withSpan(origin.span))
         case _ =>
           None
   }
 
   override def transformed(using Context, CpsTopLevelContext): Tree = {
     if (prevs.isEmpty) then last.transformed
-    else
-      asyncKind match
-        case AsyncKind.AsyncLambda(_) =>
-          etaExpand(last.transformed).withSpan(origin.span)
-        case _ =>
-          val tstats = prevs.map(t => t.unpure.get.changeOwner(t.owner, owner))
-          val tlast = last.transformed.changeOwner(last.owner, owner)
-          Block(tstats.toList, tlast).withSpan(origin.span)
+    else Block(unpureStats, last.transformed.changeOwner(last.owner, owner)).withSpan(origin.span)
   }
 
-  private def etaExpand(tLast: Tree)(using Context, CpsTopLevelContext): Tree = {
-    TransformUtil.methodTypeFromFunctionType(tLast.tpe.widen, last.origin.srcPos) match
-      case Some(mt) =>
-        val meth = Symbols.newAnonFun(owner, mt)
-        val closure = Closure(
-          meth,
-          tss => {
-            val stats = prevs.map(_.unpure.get).toList
-            val lastTransformed = tLast match
-              case Block(List(ddef), closure) =>
-                Apply(Select(tLast, "apply".toTermName), tss.head)
-              case _ =>
-                Apply(tLast, tss.head)
-            Block(stats, lastTransformed).changeOwner(owner, meth)
-          }
-        )
-        closure
-      case None =>
-        throw CpsTransformException(s"Can't convert ${tLast.tpe} to method type", last.origin.srcPos)
-  }
+  /** the statements of the block (all are sync), in the owner of the block.
+    */
+  def unpureStats(using Context, CpsTopLevelContext): List[Tree] =
+    prevs.map(t => t.unpure.get.changeOwner(t.owner, owner)).toList
 
   // TODO: add span for error reporing
   override def appendInBlock(next: CpsTree)(using Context, CpsTopLevelContext): CpsTree = {
