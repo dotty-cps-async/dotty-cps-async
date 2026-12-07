@@ -50,27 +50,34 @@ trait CpsChangeSymbols {
             throw ex
             // sym
       case None =>
-        sym.info match
-          case mt0: MethodOrPoly
-              if (!sym.isAnonymousFunction && !sym.hasAnnotation(Symbols.requiredClass("cps.plugin.annotation.CpsNotChange"))) =>
-            val timeTravelContext = summon[Context].fresh.setPhase(firstTransformPhase)
-            val cpsDirectSym = CpsTransformHelper.cpsDirectAliasSymbol(using timeTravelContext)
-            val oldSym = sym.current(using timeTravelContext)
-            oldSym.info match
-              case mtf: MethodOrPoly =>
-                findCpsDirectContextInParamss(oldSym.symbol, mtf, timeTravelContext) match
-                  case Some(contextParamType) =>
-                    val monadType = CpsTransformHelper.extractMonadType(contextParamType, cpsDirectSym, oldSym.symbol.srcPos)(using
-                      timeTravelContext
-                    )
-                    val ntp = CpsTransformHelper.cpsTransformedErasedType(sym.info, monadType, sym.symbol.srcPos)
-                    sym.copySymDenotation(info = ntp)
-                  case None =>
-                    sym
-              case _ =>
-                sym
-          case _ =>
+        unselectedDirectMonadType(sym) match
+          case Some(monadType) =>
+            val ntp = CpsTransformHelper.cpsTransformedErasedType(sym.info, monadType, sym.symbol.srcPos)
+            sym.copySymDenotation(info = ntp)
+          case None =>
             sym
+  }
+
+  /** The monad type of a method with a `CpsDirect` context parameter which is not in `selectedNodes`: a method of another
+    * compilation unit, or a copy of a selected local method (`TreeTypeMap` creates new symbols for the local definitions of
+    * a tree when it changes their owner, as when the plugin builds a new lambda from a lambda body).
+    */
+  def unselectedDirectMonadType(sym: SymDenotations.SymDenotation)(using Context): Option[Type] = {
+    sym.info match
+      case mt0: MethodOrPoly
+          if (!sym.isAnonymousFunction && !sym.hasAnnotation(Symbols.requiredClass("cps.plugin.annotation.CpsNotChange"))) =>
+        val timeTravelContext = summon[Context].fresh.setPhase(firstTransformPhase)
+        val cpsDirectSym = CpsTransformHelper.cpsDirectAliasSymbol(using timeTravelContext)
+        val oldSym = sym.current(using timeTravelContext)
+        oldSym.info match
+          case mtf: MethodOrPoly =>
+            findCpsDirectContextInParamss(oldSym.symbol, mtf, timeTravelContext).map { contextParamType =>
+              CpsTransformHelper.extractMonadType(contextParamType, cpsDirectSym, oldSym.symbol.srcPos)(using timeTravelContext)
+            }
+          case _ =>
+            None
+      case _ =>
+        None
   }
 
   def findCpsDirectContextInParamss(

@@ -37,6 +37,14 @@ class PhaseSelectAndGenerateShiftedMethods(selectedNodes: SelectedNodes) extends
     super.prepareForTemplate(tree).withPhase(this)
   }
 
+  // local direct-style methods (class members are selected in transformTemplate).
+  // Anonymous functions are not selected: a context-function result is transformed with its method,
+  // a lambda argument with the call.
+  override def transformDefDef(tree: tpd.DefDef)(using Context): tpd.Tree = {
+    if (tree.symbol.owner.isTerm && !tree.symbol.isAnonymousFunction) then annotateAndPreprocessMethod(tree)
+    else tree
+  }
+
   override def transformValDef(tree: tpd.ValDef)(using Context): tpd.Tree = {
     tree.rhs match
       case EmptyTree =>
