@@ -112,13 +112,12 @@ object InlinedTransform {
             case AsyncKind.Async(v) =>
               FlatMapCpsTree(origin.rhs, owner, adoptedRhs, FlatMapCpsTreeArgument(Some(origin), tail))
             case AsyncKind.AsyncLambda(bodyKind) =>
-              if (tail.unpure.isEmpty) then
-                // the result would be a shifted lambda in the monad
-                throw CpsTransformException(
-                  "async lambda as the result of an inline call with an async argument is not supported",
-                  tail.origin.srcPos
-                )
-              MapCpsTree(origin.rhs, owner, adoptedRhs, MapCpsTreeArgument(Some(origin), tail))
+              // the tail is the inlined term, which is an async lambda only with an async body (a lambda with a sync body
+              // is a sync value): the result would be a shifted lambda in the monad
+              throw CpsTransformException(
+                "async lambda as the result of an inline call with an async argument is not supported",
+                tail.origin.srcPos
+              )
           Some(retval)
     }
 
@@ -428,8 +427,9 @@ object InlinedTransform {
                   if (v.symbol.flags.is(Flags.Inline)) then
                     throw CpsTransformException(s"inline valdefs are not supported in inlined bindings yet [in TODO]", v.srcPos)
                   // the transformed right part is the source of map / flatMap in `owner`, not in the proxy (#191)
-                  val adoptedValDefChange = adoptTailToInternalKind(v, owner, cpsed.changeOwner(owner), internal)
-                  AsyncChangedBindingRecord(v, cpsed, adoptedValDefChange)
+                  val cpsedInOwner = cpsed.changeOwner(owner)
+                  val adoptedValDefChange = adoptTailToInternalKind(v, owner, cpsedInOwner, internal)
+                  AsyncChangedBindingRecord(v, cpsedInOwner, adoptedValDefChange)
                 case k @ AsyncKind.AsyncLambda(bodyKind) =>
                   val adoptedValDefChange = adoptTailToInternalKind(v, owner, cpsed, k)
                   AsyncChangedBindingRecord(v, cpsed, adoptedValDefChange)
