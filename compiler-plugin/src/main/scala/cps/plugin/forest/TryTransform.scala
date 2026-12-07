@@ -50,6 +50,8 @@ object TryTransform {
         generateWithAsyncFinalizerInTry(tryTerm, owner, cpsExpr, cpsFinalizer)
       case (_, AsyncKind.AsyncLambda(bodyKind)) =>
         throw CpsTransformException(s"try with async-lambda as finalizer is not supported for ${cpsExpr}", tryTerm.srcPos)
+      case (AsyncKind.AsyncLambda(bodyKind), _) =>
+        generateLambdaTry(tryTerm, owner, cpsExpr, bodyKind, Nil, Some(cpsFinalizer))
       case _ =>
         generateWithAsyncFinalizer(tryTerm, owner, cpsExpr, cpsFinalizer)
     }
@@ -72,6 +74,11 @@ object TryTransform {
         val retval = generateWithAsyncCasesWithTry(origin, owner, castedCpsExpr, cases, casesAsyncKind, nesting)
         Log.trace(s"TryTransform:applyNoFinalizer return ${retval.show}", nesting)
         retval
+      case (AsyncKind.AsyncLambda(bodyKind), AsyncKind.AsyncLambda(casesBodyKind)) =>
+        if (bodyKind != casesBodyKind) then
+          throw CpsTransformException(s"Non-compatible async shape in try expression and handlers", origin.srcPos)
+        val nCases = cases.transformedCaseDefs(cpsExpr.asyncKind, origin.tpe.widen, nesting)
+        generateLambdaTry(origin, owner, cpsExpr, bodyKind, nCases, None)
       case _ =>
         val targetKind = cpsExpr.asyncKind unify casesAsyncKind match
           case Left((k1, k2)) =>
@@ -109,31 +116,11 @@ object TryTransform {
         val wrapped = wrapPureCpsTreeInTry(origin, pureSyncTry)
         val wrappedExpr = CpsTree.impure(origin, owner, wrapped, AsyncKind.Sync)
         generateWithAsyncFinalizer(origin, owner, wrappedExpr, cpsFinalizer)
-      case (AsyncKind.AsyncLambda(il1), AsyncKind.AsyncLambda(il2), finalizerKind) =>
-        if (il1 == il2) {
-          finalizerKind match
-            case AsyncKind.Sync =>
-              val nCases = cases.transformedCaseDefs(cpsExpr.asyncKind, origin.tpe.widen, nesting)
-              val nTry = Try(cpsExpr.transformed, nCases, cpsFinalizer.unpure.get)
-              CpsTree.opaqueAsyncLambda(origin, owner, nTry, il1)
-            case AsyncKind.Async(fk) =>
-              val nTry =
-                Try(cpsExpr.transformed, cases.transformedCaseDefs(cpsExpr.asyncKind, origin.tpe.widen, nesting), EmptyTree)
-              val expr = CpsTree.opaqueAsyncLambda(origin, owner, nTry, il1)
-              generateWithAsyncFinalizerTree(
-                origin,
-                owner,
-                cpsExpr.transformed,
-                cpsExpr.transformedType,
-                expr.asyncKind,
-                cpsFinalizer
-              )
-            case AsyncKind.AsyncLambda(x) =>
-              // impossible, but make compiler happy
-              throw CpsTransformException("Try finalizer can't be an async lambda", cpsFinalizer.origin.srcPos)
-        } else {
-          throw CpsTransformException(s"Non-cpompatible async shape in try extression and handlers", origin.srcPos)
-        }
+      case (AsyncKind.AsyncLambda(bodyKind), AsyncKind.AsyncLambda(casesBodyKind), _) =>
+        if (bodyKind != casesBodyKind) then
+          throw CpsTransformException(s"Non-compatible async shape in try expression and handlers", origin.srcPos)
+        val nCases = cases.transformedCaseDefs(cpsExpr.asyncKind, origin.tpe.widen, nesting)
+        generateLambdaTry(origin, owner, cpsExpr, bodyKind, nCases, Some(cpsFinalizer))
       case (exprKind, casesKind, _) =>
         exprKind.unify(casesKind) match
           case Left(p) =>
@@ -143,6 +130,33 @@ object TryTransform {
             val expr1 = generateWithAsyncCases(origin, owner, castedCpsExpr, cases, k, nesting)
             val expr2 = generateWithAsyncFinalizer(origin, owner, expr1, cpsFinalizer)
             expr2
+  }
+
+  /** A try whose value is a lambda: the try stays in place, with the shifted lambdas as the values of the expression and of the
+    * cases. (They are not monadic values: `withAsyncErrorHandler` / `withAsyncFinalizer` can't get them.)
+    *
+    * An async finalizer is not supported: it should be finished before the lambda is used, but there is no representation of an
+    * async value which is an async lambda (https://github.com/dotty-cps-async/dotty-cps-async/issues/199)
+    */
+  private def generateLambdaTry(
+      origin: Try,
+      owner: Symbol,
+      cpsExpr: CpsTree,
+      bodyKind: AsyncKind,
+      transformedCases: List[CaseDef],
+      optCpsFinalizer: Option[CpsTree]
+  )(using Context, CpsTopLevelContext): CpsTree = {
+    val finalizer = optCpsFinalizer match
+      case None => EmptyTree
+      case Some(cpsFinalizer) =>
+        cpsFinalizer.unpure.getOrElse(
+          throw CpsTransformException(
+            "try with a lambda as the value and an async finalizer is not supported",
+            cpsFinalizer.origin.srcPos
+          )
+        )
+    val nTry = Try(cpsExpr.transformed, transformedCases, finalizer).withSpan(origin.span)
+    CpsTree.opaqueAsyncLambda(origin, owner, nTry, bodyKind)
   }
 
   private def generateWithAsyncFinalizerInTry(
