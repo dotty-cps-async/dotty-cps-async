@@ -47,7 +47,10 @@ trait AwaitTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     // val myCpsMonadTpe = myCpsMonad.tpe
     val myF = TypeRepr.of[F]
     val otherF = targ
-    val tTpe = awaitTerm.tpe.widen
+    // with an invariant other monad, `G[a.type]` is not `G[<widened>]`: then the conversion is applied with the type itself (#201)
+    val tTpe =
+      if (arg.tpe <:< otherF.appliedTo(List(awaitTerm.tpe.widen))) then awaitTerm.tpe.widen
+      else awaitTerm.tpe
     // val conversion = TypeIdent(Symbol.classSymbol("scala.Conversion")).tpe
     // val taConversion = conversion.appliedTo(List(otherF.appliedTo(tTpe), myF.appliedTo(tTpe)))
     val monadConversion = TypeIdent(Symbol.classSymbol("cps.CpsMonadConversion")).tpe
