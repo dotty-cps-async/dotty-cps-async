@@ -22,10 +22,13 @@ import cps.plugin.QuoteLikeAPI.*
   */
 object Scaffolding {
 
+  /** @param tType
+    *   the value type of the transformed rhs `tree: F[tType]`, which conforms to the declared result type
+    */
   def adoptUncpsedRhs(tree: Tree, tType: Type, fType: Type)(using Context): Tree = {
     val adoptSymbol = Symbols.requiredMethod("cps.plugin.scaffolding.adoptForUncpsedDenotation")
     val adoptIdent = ref(adoptSymbol)
-    val adoptedTree = Apply(TypeApply(adoptIdent, List(TypeTree(fType), TypeTree(tType.widen))), tree :: Nil)
+    val adoptedTree = Apply(TypeApply(adoptIdent, List(TypeTree(fType), TypeTree(tType))), tree :: Nil)
     adoptedTree
   }
 
