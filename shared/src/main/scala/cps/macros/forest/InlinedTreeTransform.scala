@@ -300,12 +300,16 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     if (origin.bindings.isEmpty) then cpsBody
     else InlinedCpsTree(owner, origin, funValDefs.newBindings.reverse, cpsBody)
 
+  /** The lambda, which is the right part of a proxy, also in a block without statements or in an inlined term without
+    * bindings. An inlined term with bindings (the call of an inline method, which returns a lambda) is transformed as a
+    * whole: its bindings can be async, and the lambda refers to them (#191).
+    */
   def checkLambdaDef(term: Term): Option[Term] =
     term match
-      case Block(List(), expr)          => checkLambdaDef(expr)
-      case lt @ Lambda(params, body)    => Some(lt)
-      case Inlined(call, binding, body) => checkLambdaDef(body)
-      case _                            => None
+      case Block(List(), expr)       => checkLambdaDef(expr)
+      case lt @ Lambda(params, body) => Some(lt)
+      case Inlined(call, Nil, body)  => checkLambdaDef(body)
+      case _                         => None
 
   def generateAwaitFor(term: Term, tpe: TypeRepr): Term =
     val monad = cpsCtx.monad.asTerm

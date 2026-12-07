@@ -112,6 +112,12 @@ object InlinedTransform {
             case AsyncKind.Async(v) =>
               FlatMapCpsTree(origin.rhs, owner, adoptedRhs, FlatMapCpsTreeArgument(Some(origin), tail))
             case AsyncKind.AsyncLambda(bodyKind) =>
+              if (tail.unpure.isEmpty) then
+                // the result would be a shifted lambda in the monad
+                throw CpsTransformException(
+                  "async lambda as the result of an inline call with an async argument is not supported",
+                  tail.origin.srcPos
+                )
               MapCpsTree(origin.rhs, owner, adoptedRhs, MapCpsTreeArgument(Some(origin), tail))
           Some(retval)
     }
@@ -421,7 +427,8 @@ object InlinedTransform {
                   // TODO: check that v can be inline and generate new record for inl
                   if (v.symbol.flags.is(Flags.Inline)) then
                     throw CpsTransformException(s"inline valdefs are not supported in inlined bindings yet [in TODO]", v.srcPos)
-                  val adoptedValDefChange = adoptTailToInternalKind(v, owner, cpsed, internal)
+                  // the transformed right part is the source of map / flatMap in `owner`, not in the proxy (#191)
+                  val adoptedValDefChange = adoptTailToInternalKind(v, owner, cpsed.changeOwner(owner), internal)
                   AsyncChangedBindingRecord(v, cpsed, adoptedValDefChange)
                 case k @ AsyncKind.AsyncLambda(bodyKind) =>
                   val adoptedValDefChange = adoptTailToInternalKind(v, owner, cpsed, k)
@@ -470,17 +477,25 @@ object InlinedTransform {
       case _                         => true
     }
 
+    def syncInlined(unpureExpansion: Tree): CpsTree =
+      if (cpsedExpansion.isOriginEqSync && !bindingsChanged) then CpsTree.unchangedPure(inlinedTerm, owner)
+      else CpsTree.pure(inlinedTerm, owner, Inlined(inlinedTerm.call, newBindings, unpureExpansion))
+
     val newInlined = cpsedExpansion.asyncKind match
       case AsyncKind.Sync =>
-        if (cpsedExpansion.isOriginEqSync && !bindingsChanged) then CpsTree.unchangedPure(inlinedTerm, owner)
-        else CpsTree.pure(inlinedTerm, owner, Inlined(inlinedTerm.call, newBindings, cpsedExpansion.unpure.get))
+        syncInlined(cpsedExpansion.unpure.get)
       case AsyncKind.Async(v) =>
         CpsTree.impure(inlinedTerm, owner, Inlined(inlinedTerm.call, newBindings, cpsedExpansion.transformed), v)
       case AsyncKind.AsyncLambda(internalKind) =>
-        Log.trace(s"InlineTransform: newInlined ", nesting)
-        val newTerm = Inlined(inlinedTerm.call, newBindings, cpsedExpansion.transformed)
-        CpsTree.opaqueAsyncLambda(inlinedTerm, owner, newTerm, internalKind)
-        // InlinedCpsTree(inlinedTerm,owner,newBindings,cpsedExpansion)
+        cpsedExpansion.unpure match
+          case Some(unpureLambda) =>
+            // a lambda with a sync body is a sync value: async bindings are mapped to it (#191)
+            syncInlined(unpureLambda)
+          case None =>
+            Log.trace(s"InlineTransform: newInlined ", nesting)
+            val newTerm = Inlined(inlinedTerm.call, newBindings, cpsedExpansion.transformed)
+            CpsTree.opaqueAsyncLambda(inlinedTerm, owner, newTerm, internalKind)
+            // InlinedCpsTree(inlinedTerm,owner,newBindings,cpsedExpansion)
 
     val prefixedInlined = records.foldRight(newInlined) { (r, acc) =>
       r.generateFlatMap(acc, owner).getOrElse(acc)
