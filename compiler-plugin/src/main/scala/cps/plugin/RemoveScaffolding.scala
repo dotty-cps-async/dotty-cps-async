@@ -64,42 +64,46 @@ trait RemoveScaffolding {
         case _ =>
           tree
     else
+
+      // here we see our defdefs with next changes:
+      //  - erased type
+      //  - type params are removed
+      //  - all argument lists are merged into one
+      //  - box/unbox for primitive types are inserted
+      def removeUncpsed(changedDdefType: => Type): Tree =
+        tree.rhs match
+          case Scaffolding.Uncpsed(nRhs) =>
+            val nTpt = retrieveReturnType(changedDdefType)
+            val typedNRhs = if (nRhs.tpe.widen <:< nTpt) {
+              nRhs
+            } else {
+              // we know that monads are not primitive types.
+              //  (potentially, we can have monadic value classes in future)
+              TypeApply(Select(nRhs, "asInstanceOf".toTermName), List(TypeTree(nTpt)))
+            }
+            // TODO: insert asInstanceOf ?
+            cpy.DefDef(tree)(rhs = typedNRhs, tpt = TypeTree(nTpt))
+          case EmptyTree =>
+            tree
+          case _ =>
+            reportErrorWithTree(s"not found uncpsed scaffolding: for ${tree.symbol} (${tree.symbol.id})", tree.rhs)
+            tree
+
       selectedNodes.getDefDefRecord(tree.symbol) match
         case Some(selectRecord) =>
-          // if (true || selectRecord.debugLevel > 10) {
-          //  log(s"changeSymbol for ${tree.symbol} ")
-          //  log(s"rhs ${tree.rhs.show} ")
-          //  log(s"plain rhs ${tree.rhs} ")
-          // }
-          // here we see our defdefs with next changes:
-          //  - erased type
-          //  - type params are removed
-          //  - all argument lists are merged into one
-          //  - box/unbox for primitive types are inserted
-          tree.rhs match
-            case Scaffolding.Uncpsed(nRhs) =>
-              val changedDdefType = if (selectRecord.changedType != Types.NoType) {
-                selectRecord.changedType
-              } else {
-                CpsTransformHelper.cpsTransformedErasedType(tree.symbol.info, selectRecord.monadType, tree.srcPos)
-              }
-              val nTpt = retrieveReturnType(changedDdefType)
-              val typedNRhs = if (nRhs.tpe.widen <:< nTpt) {
-                nRhs
-              } else {
-                // we know that monads are not primitive types.
-                //  (potentially, we can have monadic value classes in future)
-                TypeApply(Select(nRhs, "asInstanceOf".toTermName), List(TypeTree(nTpt)))
-              }
-              // TODO: insert asInstanceOf ?
-              cpy.DefDef(tree)(rhs = typedNRhs, tpt = TypeTree(nTpt))
-            case EmptyTree =>
-              tree
-            case _ =>
-              reportErrorWithTree(s"not found uncpsed scaffolding: for ${tree.symbol} (${tree.symbol.id})", tree.rhs)
-              tree
+          removeUncpsed(
+            if (selectRecord.changedType != Types.NoType) then selectRecord.changedType
+            else CpsTransformHelper.cpsTransformedErasedType(tree.symbol.info, selectRecord.monadType, tree.srcPos)
+          )
         case None =>
-          tree
+          // a copy of a selected local method (see `unselectedDirectMonadType`): its symbol is changed in `transformSym`
+          if (tree.symbol.hasAnnotation(Symbols.requiredClass("cps.plugin.annotation.CpsTransformed"))) then
+            unselectedDirectMonadType(tree.symbol.denot) match
+              case Some(monadType) =>
+                removeUncpsed(CpsTransformHelper.cpsTransformedErasedType(tree.symbol.info, monadType, tree.srcPos))
+              case None =>
+                tree
+          else tree
   }
 
   override def transformApply(tree: Apply)(using ctx: Context): Tree = {
