@@ -19,8 +19,16 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
 
   sealed trait InlinedBindingRecord
 
-  case class InlinedFunBindingRecord(newSym: Symbol, cpsTree: CpsTree, oldRhs: Term, newResultType: TypeRepr)
-      extends InlinedBindingRecord
+  /** The proxy of a function with a changed right part. `byName`: `newSym` is a def (the proxy of a by-name parameter, which
+    * is evaluated at each reference), otherwise a val. `newResultType`: the result type of the original function.
+    */
+  case class InlinedFunBindingRecord(
+      newSym: Symbol,
+      cpsTree: CpsTree,
+      oldRhs: Term,
+      newResultType: TypeRepr,
+      byName: Boolean = false
+  ) extends InlinedBindingRecord
 
   case class InlinedValBindingRecord(newSym: Symbol, cpsTree: CpsTree, oldValDef: ValDef) extends InlinedBindingRecord
 
@@ -121,7 +129,9 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                       val newValDef = ValDef(newSym, Some(cpsRhs.transformed.changeOwner(newSym)))
 
                       if (cpsRhs.isLambda) {
-                        val resType = TypeRepr.of[F].appliedTo(cpsRhs.otpe.widen)
+                        val resType = proxyAsyncLambda(cpsRhs) match
+                          case Some(lambdaTree) => proxyLambdaResultType(tpt, lambdaTree)
+                          case None             => TypeRepr.of[F].appliedTo(cpsRhs.otpe.widen)
                         val bindingRecord = InlinedFunBindingRecord(newSym, cpsRhs, rhs, resType)
                         s.copy(newBindings = newValDef :: s.newBindings, changes = s.changes.updated(vx.symbol, bindingRecord))
                       } else {
@@ -175,11 +185,24 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
               cpsRhs.syncOrigin match
                 case None =>
                   if (cpsRhs.isLambda) then
-                    throw MacroError(
-                      "async function, which is not a lambda, in a by-name argument of an inline method is not supported",
-                      posExprs(rhs)
-                    )
-                  changedDef(cpsRhs.rtpe, cpsRhs.transformed)
+                    proxyAsyncLambda(cpsRhs) match
+                      case Some(lambdaTree) =>
+                        // the call of an inline method, which returns an async lambda: its bindings are evaluated at each
+                        // reference, so the new proxy is a def of the shifted lambda (#191)
+                        val newSym = Symbol.newMethod(owner, name, ByNameType(cpsRhs.rtpe), Flags.EmptyFlags, Symbol.noSymbol)
+                        val newDefDef = DefDef(newSym, _ => Some(cpsRhs.transformed.changeOwner(newSym)))
+                        val bindingRecord =
+                          InlinedFunBindingRecord(newSym, cpsRhs, rhs, proxyLambdaResultType(tpt, lambdaTree), byName = true)
+                        s.copy(
+                          newBindings = newDefDef :: s.newBindings,
+                          changes = s.changes.updated(dx.symbol, bindingRecord)
+                        )
+                      case None =>
+                        throw MacroError(
+                          "async function, which is not a lambda, in a by-name argument of an inline method is not supported",
+                          posExprs(rhs)
+                        )
+                  else changedDef(cpsRhs.rtpe, cpsRhs.transformed)
                 case Some(term) =>
                   if (cpsRhs.isChanged) then changedDef(tpt.tpe, term)
                   else s.copy(newBindings = dx :: s.newBindings)
@@ -221,10 +244,10 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
           def applyFunProxy(binding: InlinedFunBindingRecord, newFun: Term, args: List[Term])(owner: Symbol): Term =
             val newArgs = args.map(a => this.transformTerm(a)(owner))
             val changed = Apply(newFun, newArgs)
-            binding.cpsTree match
-              case lambdaTree: AsyncLambdaCpsTree => generateAwaitFor(changed, lambdaTree.shiftedResultTypeFor(newArgs))
-              case other =>
-                if other.isAsync then throw asyncNonLambdaProxyError(binding)
+            proxyAsyncLambda(binding.cpsTree) match
+              case Some(lambdaTree) => generateAwaitFor(changed, lambdaTree.shiftedResultTypeFor(newArgs))
+              case None =>
+                if binding.cpsTree.isAsync then throw asyncNonLambdaProxyError(binding)
                 else changed
 
           def transformTermInternal(term: Term)(owner: Symbol): Term =
@@ -239,9 +262,17 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                   case Some(vbinding) =>
                     vbinding match
                       case binding: InlinedFunBindingRecord =>
-                        binding.cpsTree match
-                          case lambdaTree: AsyncLambdaCpsTree =>
+                        proxyAsyncLambda(binding.cpsTree) match
+                          case Some(lambdaTree) =>
                             // the proxy as a function value: `(x1, ... xN) => await(proxy.apply(x1, ... xN))`
+                            if binding.byName then
+                              // the def should be evaluated once for this reference, not at each call of the function:
+                              // `{ val f = proxy; (x1, ... xN) => await(f.apply(x1, ... xN)) }`, a block with an async
+                              // lambda as the result, is not supported as a value
+                              throw MacroError(
+                                "async lambda, which is the result of an inline call in a by-name argument of an inline method, can be only applied, not used as a function value",
+                                posExprs(binding.oldRhs)
+                              )
                             val mt =
                               TransformUtil.lambdaMethodType(MethodTypeKind.Plain, lambdaTree.params, binding.newResultType)
                             Lambda(
@@ -254,8 +285,8 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                                   lambdaTree.shiftedResultTypeFor(argTerms)
                                 )
                             )
-                          case other =>
-                            if other.isAsync then throw asyncNonLambdaProxyError(binding)
+                          case None =>
+                            if binding.cpsTree.isAsync then throw asyncNonLambdaProxyError(binding)
                             else Ref(binding.newSym)
                       case binding: InlinedValBindingRecord =>
                         usedAwaitVals = usedAwaitVals + binding.newSym
@@ -310,6 +341,22 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       case lt @ Lambda(params, body) => Some(lt)
       case Inlined(call, Nil, body)  => checkLambdaDef(body)
       case _                         => None
+
+  /** The async lambda, which is the value of a proxy: the lambda itself, or the result of an inlined term (the call of an
+    * inline method, which returns a lambda), whose bindings are evaluated before the lambda (#191).
+    */
+  def proxyAsyncLambda(cpsTree: CpsTree): Option[AsyncLambdaCpsTree] =
+    cpsTree match
+      case lambdaTree: AsyncLambdaCpsTree  => Some(lambdaTree)
+      case InlinedCpsTree(_, _, _, nested) => proxyAsyncLambda(nested)
+      case _                               => None
+
+  /** The result type of the function of a proxy with the declared type `tpt`, which is `lambdaTree`. */
+  def proxyLambdaResultType(tpt: TypeTree, lambdaTree: AsyncLambdaCpsTree): TypeRepr =
+    tpt.tpe match
+      case AppliedType(_, args) => args.last
+      case _ =>
+        TransformUtil.lambdaResultType(lambdaTree.originLambda).getOrElse(lambdaTree.body.otpe.widen)
 
   def generateAwaitFor(term: Term, tpe: TypeRepr): Term =
     val monad = cpsCtx.monad.asTerm
