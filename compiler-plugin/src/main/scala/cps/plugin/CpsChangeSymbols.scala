@@ -58,26 +58,42 @@ trait CpsChangeSymbols {
             sym
   }
 
-  /** The monad type of a method with a `CpsDirect` context parameter which is not in `selectedNodes`: a method of another
-    * compilation unit, or a copy of a selected local method (`TreeTypeMap` creates new symbols for the local definitions of
-    * a tree when it changes their owner, as when the plugin builds a new lambda from a lambda body).
+  /** The monad type of a direct-style method which is not in `selectedNodes`: a method of another compilation unit, or a
+    * copy of a selected local method (`TreeTypeMap` creates new symbols for the local definitions of a tree when it changes
+    * their owner, as when the plugin builds a new lambda from a lambda body). The monad type is the argument of the
+    * `CpsTransformed[F]` annotation, which the select phase sets (and which is copied with the symbol); for a method without
+    * it, from its `CpsDirect` context parameter.
     */
   def unselectedDirectMonadType(sym: SymDenotations.SymDenotation)(using Context): Option[Type] = {
     sym.info match
       case mt0: MethodOrPoly
           if (!sym.isAnonymousFunction && !sym.hasAnnotation(Symbols.requiredClass("cps.plugin.annotation.CpsNotChange"))) =>
-        val timeTravelContext = summon[Context].fresh.setPhase(firstTransformPhase)
-        val cpsDirectSym = CpsTransformHelper.cpsDirectAliasSymbol(using timeTravelContext)
-        val oldSym = sym.current(using timeTravelContext)
-        oldSym.info match
-          case mtf: MethodOrPoly =>
-            findCpsDirectContextInParamss(oldSym.symbol, mtf, timeTravelContext).map { contextParamType =>
-              CpsTransformHelper.extractMonadType(contextParamType, cpsDirectSym, oldSym.symbol.srcPos)(using timeTravelContext)
-            }
-          case _ =>
-            None
+        cpsTransformedAnnotationMonadType(sym).orElse {
+          val timeTravelContext = summon[Context].fresh.setPhase(firstTransformPhase)
+          val cpsDirectSym = CpsTransformHelper.cpsDirectAliasSymbol(using timeTravelContext)
+          val oldSym = sym.current(using timeTravelContext)
+          oldSym.info match
+            case mtf: MethodOrPoly =>
+              findCpsDirectContextInParamss(oldSym.symbol, mtf, timeTravelContext).map { contextParamType =>
+                CpsTransformHelper.extractMonadType(contextParamType, cpsDirectSym, oldSym.symbol.srcPos)(using timeTravelContext)
+              }
+            case _ =>
+              None
+        }
       case _ =>
         None
+  }
+
+  /** `F` of the `CpsTransformed[F]` annotation of `sym`, if any. */
+  def cpsTransformedAnnotationMonadType(sym: SymDenotations.SymDenotation)(using Context): Option[Type] = {
+    if (sym.annotations.isEmpty) then None
+    else
+      sym.getAnnotation(Symbols.requiredClass("cps.plugin.annotation.CpsTransformed")).map { annot =>
+        annot.tree match
+          case Apply(TypeApply(_, List(monadType)), _) => monadType.tpe
+          case other =>
+            throw CpsTransformException(s"Unexpected CpsTransformed annotation: ${other.show}", sym.symbol.srcPos)
+      }
   }
 
   def findCpsDirectContextInParamss(

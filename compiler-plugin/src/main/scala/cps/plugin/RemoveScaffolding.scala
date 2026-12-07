@@ -97,13 +97,11 @@ trait RemoveScaffolding {
           )
         case None =>
           // a copy of a selected local method (see `unselectedDirectMonadType`): its symbol is changed in `transformSym`
-          if (tree.symbol.hasAnnotation(Symbols.requiredClass("cps.plugin.annotation.CpsTransformed"))) then
-            unselectedDirectMonadType(tree.symbol.denot) match
-              case Some(monadType) =>
-                removeUncpsed(CpsTransformHelper.cpsTransformedErasedType(tree.symbol.info, monadType, tree.srcPos))
-              case None =>
-                tree
-          else tree
+          cpsTransformedAnnotationMonadType(tree.symbol.denot) match
+            case Some(monadType) =>
+              removeUncpsed(CpsTransformHelper.cpsTransformedErasedType(tree.symbol.info, monadType, tree.srcPos))
+            case None =>
+              tree
   }
 
   override def transformApply(tree: Apply)(using ctx: Context): Tree = {
