@@ -78,9 +78,9 @@ class TestTestsCli {
   val inlineLambdaResult = "t2026_12_07_inline_lambda_result"
 
   @Test def inlineLambdaResultMacro(): Unit =
-    TestsCli.check(inlineLambdaResult, usePlugin = false, expectedOutput = Some("List(6, 6, List(4, 5), 10)\n"))
+    TestsCli.check(inlineLambdaResult, usePlugin = false, expectedOutput = Some("List(6, 6, List(4, 5), 10, 4)\n"))
 
   @Test def inlineLambdaResultPlugin(): Unit =
-    TestsCli.check(inlineLambdaResult, usePlugin = true, expectedOutput = Some("List(6, 6, List(4, 5), 10)\n"))
+    TestsCli.check(inlineLambdaResult, usePlugin = true, expectedOutput = Some("List(6, 6, List(4, 5), 10, 4)\n"))
 
 }

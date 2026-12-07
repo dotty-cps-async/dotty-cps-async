@@ -40,6 +40,8 @@ class TestInlineCallReturningLambda {
 
   def g(): Future[Int] = { n += 1; Future.successful(n) }
 
+  def next(): Int = { n += 1; n }
+
   @Test def testValueParameter() = {
     val c = async[Future] {
       val r = byVal(mk(await(f(1, 2))))
@@ -105,6 +107,27 @@ class TestInlineCallReturningLambda {
     val c = async[Future] {
       val r = byVal(mk(1)) + await(f(1, 2))
       assert(r == 7, s"r=$r")
+    }
+    FutureCompleter(c)
+  }
+
+  @Test def testSyncArgumentWithBinding() = {
+    val c = async[Future] {
+      n = 1
+      // not a literal: the inliner binds it to a proxy
+      val r = byValTwice(mk(next())) + await(f(0, 0))
+      assert(r == 34, s"r=$r")
+      assert(n == 2, s"n=$n")
+    }
+    FutureCompleter(c)
+  }
+
+  @Test def testBranchOfIf() = {
+    val c = async[Future] {
+      n = 0
+      val h = if (n == 0) mk(next()) else (y: Int) => y + 2
+      val r = h(3) + await(f(0, 0))
+      assert(r == 4, s"r=$r")
     }
     FutureCompleter(c)
   }
