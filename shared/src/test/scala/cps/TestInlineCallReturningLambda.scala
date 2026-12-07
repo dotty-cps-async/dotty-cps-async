@@ -28,6 +28,10 @@ object TestInlineCallReturningLambda {
 
   transparent inline def twice(x: Int): Int = x + x
 
+  transparent inline def mkA(k: Int, g: Int => Int): Int => Int = x => g(x) + k
+
+  transparent inline def mkF(k: Int)(inline g: Int => Int): Int => Int = x => g(x) + k
+
 }
 
 class TestInlineCallReturningLambda {
@@ -128,6 +132,53 @@ class TestInlineCallReturningLambda {
       val h = if (n == 0) mk(next()) else (y: Int) => y + 2
       val r = h(3) + await(f(0, 0))
       assert(r == 4, s"r=$r")
+    }
+    FutureCompleter(c)
+  }
+
+  // the inline call returns an async lambda
+
+  @Test def testAsyncLambdaValueParameter() = {
+    val c = async[Future] {
+      val r = byVal(mkA(1, y => await(f(y, 1))))
+      assert(r == 5, s"r=$r")
+    }
+    FutureCompleter(c)
+  }
+
+  @Test def testAsyncLambdaByNameParameter() = {
+    val c = async[Future] {
+      val r = byName(mkA(1, y => await(f(y, 1))))
+      assert(r == 5, s"r=$r")
+    }
+    FutureCompleter(c)
+  }
+
+  @Test def testAsyncLambdaWithBinding() = {
+    val c = async[Future] {
+      n = 0
+      // `next()` is bound to a proxy in the inlined call, the lambda body (an inline parameter) is async
+      val r = byVal(mkF(next())(y => await(f(y, 1))))
+      assert(r == 5, s"r=$r")
+      assert(n == 1, s"n=$n")
+    }
+    FutureCompleter(c)
+  }
+
+  @Test def testAsyncLambdaWithBindingByNameEvaluatedAtEachReference() = {
+    val c = async[Future] {
+      n = 0
+      val r = byNameTwice(mkF(next())(y => await(f(y, 1))))
+      assert(r == 35, s"r=$r")
+      assert(n == 2, s"n=$n")
+    }
+    FutureCompleter(c)
+  }
+
+  @Test def testAsyncLambdaProxyAsFunctionValue() = {
+    val c = async[Future] {
+      val r = passOn(mkA(1, y => await(f(y, 10))))
+      assert(r == List(12, 13), s"r=$r")
     }
     FutureCompleter(c)
   }
