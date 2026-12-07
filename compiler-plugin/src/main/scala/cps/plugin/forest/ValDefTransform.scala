@@ -68,7 +68,7 @@ object ValDefTransform {
                 // we can't change types in plugin,
                 // Theoretically it's possible to track usage of ValDef and fix xhanged,
                 //  but let think about this after an initial release
-                throw CpsTransformException(s"Functional variable trasnfrom is not supported", term.srcPos)
+                throw CpsTransformException(s"async lambda as a value of a variable is not supported", term.srcPos)
 
   }
 

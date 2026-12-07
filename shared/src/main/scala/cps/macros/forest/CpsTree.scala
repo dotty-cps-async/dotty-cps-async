@@ -204,9 +204,10 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
 
     def otpe: TypeRepr =
       origin match
-        case Typed(_, tpt) => TransformUtil.veryWiden(tpt.tpe, widenLiterals = false) // a cast (castOtpe) to a literal type is kept (#166)
-        case t: Term       => t.tpe.widen
-        case other         => TypeRepr.of[Unit]
+        case Typed(_, tpt) =>
+          TransformUtil.veryWiden(tpt.tpe, widenLiterals = false) // a cast (castOtpe) to a literal type is kept (#166)
+        case t: Term => t.tpe.widen
+        case other   => TypeRepr.of[Unit]
 
     def castOtpe(newOtpe: TypeRepr): CpsTree =
       if (newOtpe =:= otpe)
@@ -608,6 +609,25 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
 
     override def applyAwait(newOtpe: TypeRepr): CpsTree =
       InlinedCpsTree(owner, origin, bindings, nested.applyAwait(newOtpe))
+
+    /** An async lambda, which is the result of an inline call, is a value of the shifted type: it can be passed on as an argument
+      * of an inline call, but not selected from, applied or bound to a variable (restriction, #192). The lambda can be built by the
+      * transformation of the inline proxies, so the position is the inline call.
+      */
+    private def asyncLambdaResultError(what: String): MacroError =
+      MacroError(s"async lambda, which is the result of an inline call, can't be $what", posExprs(origin))
+
+    override def select(orig: Term, symbol: Symbol, ntpe: TypeRepr): CpsTree =
+      if (nested.isLambda) then throw asyncLambdaResultError(s"a qualifier of a selection (${symbol.name})")
+      else super.select(orig, symbol, ntpe)
+
+    override def typeApply(orig: Term, targs: List[qctx.reflect.TypeTree], ntpe: TypeRepr): CpsTree =
+      if (nested.isLambda) then throw asyncLambdaResultError("applied to type arguments")
+      else super.typeApply(orig, targs, ntpe)
+
+    override def toResult[T: quoted.Type]: CpsExpr[F, T] =
+      if (nested.isLambda) then throw asyncLambdaResultError("a result of expression")
+      else super.toResult[T]
 
     override def inCake[F1[_], T1, C1 <: CpsMonadContext[F1]](otherCake: TreeTransformScope[F1, T1, C1]): otherCake.InlinedCpsTree =
       otherCake.InlinedCpsTree(
