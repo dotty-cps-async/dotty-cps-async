@@ -21,7 +21,7 @@ case class CpsCaseDef(origin: CaseDef, cpsBody: CpsTree) {
       s"CpsCaseDef:transformBody, targetKind=${targetKind} cpsBody=${cpsBody.show}, cpsBody.kind=${cpsBody.asyncKind}",
       nesting
     )
-    val body = preparedBody(targetKind, originTargetType)
+    val body = alignBodyType(targetKind, originTargetType)
     val retval = targetKind match
       case AsyncKind.Sync => body.unpure.get
       case _              => body.transformed
@@ -31,7 +31,7 @@ case class CpsCaseDef(origin: CaseDef, cpsBody: CpsTree) {
 
   /** The body with the type of the match, if it fits the async kind of the match.
     */
-  def preparedBody(targetKind: AsyncKind, originTargetType: Type)(using Context, CpsTopLevelContext): CpsTree =
+  def alignBodyType(targetKind: AsyncKind, originTargetType: Type)(using Context, CpsTopLevelContext): CpsTree =
     targetKind match
       case AsyncKind.Sync =>
         cpsBody.castOriginType(originTargetType)
