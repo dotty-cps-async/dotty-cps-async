@@ -92,4 +92,13 @@ class TestTestsCli {
   @Test def awaitSingletonInvariantPlugin(): Unit =
     TestsCli.check(awaitSingletonInvariant, usePlugin = true, expectedOutput = Some("Ok\n"))
 
+  // https://github.com/dotty-cps-async/dotty-cps-async/issues/200
+  val ifMatchLiteral = "t2026_12_08_if_match_literal"
+
+  @Test def ifMatchLiteralMacro(): Unit =
+    TestsCli.check(ifMatchLiteral, usePlugin = false, expectedOutput = Some("Ok\n"))
+
+  @Test def ifMatchLiteralPlugin(): Unit =
+    TestsCli.check(ifMatchLiteral, usePlugin = true, expectedOutput = Some("Ok\n"))
+
 }

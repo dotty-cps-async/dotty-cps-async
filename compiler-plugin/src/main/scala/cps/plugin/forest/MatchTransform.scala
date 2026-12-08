@@ -20,8 +20,13 @@ object MatchTransform {
         val selectorCps = RootTransform(selector, owner, nesting + 1)
         val casesCps = CpsCases.create(cases, owner, nesting + 1)
         val casesAsyncKind = casesCps.collectAsyncKind
-        val casesPrepared = casesCps.transformedCaseDefs(casesAsyncKind, term.tpe, nesting)
-        Log.trace("MathTransform, casesPrepared: " + casesPrepared.map(_.show).mkString("\n"), nesting)
+        def casesPrepared: List[CaseDef] =
+          val retval = casesCps.transformedCaseDefs(casesAsyncKind, term.tpe, nesting)
+          Log.trace("MathTransform, casesPrepared: " + retval.map(_.show).mkString("\n"), nesting)
+          retval
+        // async cases are put into the monad when the match is built, with the type, which is required where it is used
+        def asyncCases: List[CpsCaseDef] =
+          casesCps.preparedCases(casesAsyncKind, term.tpe)
         val retval = selectorCps.asyncKind match
           case AsyncKind.Sync =>
             // the selector can be changed (e.g. contains an unshifted lambda), but stay sync
@@ -29,14 +34,13 @@ object MatchTransform {
               CpsTree.unchangedPure(term, owner)
             else
               val selectorPrepared = selectorCps.unpure.get
-              val res = Match(selectorPrepared, casesPrepared).withSpan(term.span)
               casesAsyncKind match
                 case AsyncKind.Sync =>
-                  CpsTree.pure(term, owner, res)
+                  CpsTree.pure(term, owner, Match(selectorPrepared, casesPrepared).withSpan(term.span))
                 case AsyncKind.Async(internalKind) =>
-                  CpsTree.impure(term, owner, res, internalKind)
+                  MatchCpsTree(term, owner, owner, selectorPrepared, asyncCases, internalKind)
                 case AsyncKind.AsyncLambda(bodyKind) =>
-                  CpsTree.opaqueAsyncLambda(term, owner, res, bodyKind)
+                  CpsTree.opaqueAsyncLambda(term, owner, Match(selectorPrepared, casesPrepared).withSpan(term.span), bodyKind)
           case AsyncKind.Async(internalKind) =>
             val nSym =
               Symbols.newSymbol(owner, "xMathSelect".toTermName, Flags.EmptyFlags, selectorCps.valueType, Symbols.NoSymbol)
@@ -55,7 +59,7 @@ object MatchTransform {
                   term,
                   owner,
                   selectorCps,
-                  FlatMapCpsTreeArgument(Some(nValDef), CpsTree.impure(term, owner, Match(nSelector, casesPrepared), internalKind2))
+                  FlatMapCpsTreeArgument(Some(nValDef), MatchCpsTree(term, owner, owner, nSelector, asyncCases, internalKind2))
                 )
               case AsyncKind.AsyncLambda(bodyKind) =>
                 MapCpsTree(

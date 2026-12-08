@@ -49,12 +49,7 @@ object IfTransform {
               case AsyncKind.Sync                           => AsyncKind.Sync
               case AsyncKind.Async(internalKind)            => internalKind
               case lambda @ AsyncKind.AsyncLambda(bodyKind) => lambda
-            AsyncTermCpsTree(
-              ifTerm,
-              owner,
-              cpy.If(ifTerm)(condSync, cpsIfTrue.transformed, cpsIfFalse.transformed),
-              internalKind
-            )
+            IfCpsTree(ifTerm, owner, owner, condSync, cpsIfTrue, cpsIfFalse, internalKind)
       case None =>
         val sym = newSymbol(owner, "c".toTermName, Flags.EmptyFlags, defn.BooleanType)
         val valDef = ValDef(sym.asTerm, EmptyTree)
@@ -73,13 +68,11 @@ object IfTransform {
                 s"Different async kind in if branches ${cpsIfTrue.asyncKind} and ${cpsIfFalse.asyncKind}",
                 ifTerm.srcPos
               )
-            val newIf = If(ref(sym), cpsIfTrue.transformed, cpsIfFalse.transformed)
-              .withSpan(ifTerm.span)
             val internalKind = cpsIfTrue.asyncKind match
               case AsyncKind.Sync                               => AsyncKind.Sync
               case AsyncKind.Async(internalKind)                => internalKind
               case lambdaKind @ AsyncKind.AsyncLambda(bodyKind) => lambdaKind
-            val cpsNewIf = AsyncTermCpsTree(ifTerm, owner, newIf, internalKind)
+            val cpsNewIf = IfCpsTree(ifTerm, owner, owner, ref(sym), cpsIfTrue, cpsIfFalse, internalKind)
             FlatMapCpsTree(
               ifTerm,
               owner,
