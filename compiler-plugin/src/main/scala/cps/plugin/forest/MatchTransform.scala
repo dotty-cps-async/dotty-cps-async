@@ -26,7 +26,7 @@ object MatchTransform {
           retval
         // async cases are put into the monad when the match is built, with the type, which is required where it is used
         def asyncCases: List[CpsCaseDef] =
-          casesCps.preparedCases(casesAsyncKind, term.tpe)
+          casesCps.typeAlignedCases(casesAsyncKind, term.tpe)
         val retval = selectorCps.asyncKind match
           case AsyncKind.Sync =>
             // the selector can be changed (e.g. contains an unshifted lambda), but stay sync

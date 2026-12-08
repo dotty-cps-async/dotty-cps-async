@@ -30,8 +30,8 @@ class CpsCases(val cases: List[CpsCaseDef]) {
     retval
 
   /** The cases with bodies of the type of the match, which fit its async kind. */
-  def preparedCases(targetKind: AsyncKind, targetType: Type)(using Context, CpsTopLevelContext): List[CpsCaseDef] =
-    cases.map(c => c.copy(cpsBody = c.preparedBody(targetKind, targetType)))
+  def typeAlignedCases(targetKind: AsyncKind, targetType: Type)(using Context, CpsTopLevelContext): List[CpsCaseDef] =
+    cases.map(c => c.copy(cpsBody = c.alignBodyType(targetKind, targetType)))
 
   def unpureCaseDefs(using Context, CpsTopLevelContext): List[CaseDef] =
     cases.map(c => CaseDef(c.origin.pat, c.origin.guard, c.cpsBody.unpure.get))
