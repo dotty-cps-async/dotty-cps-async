@@ -446,7 +446,12 @@ case class PlainApplyArg(
               meth,
               { tss =>
                 given Context = ctx.withOwner(meth)
-                val unflattenCall = Apply(lambdaTree, tss.head)
+                // a value of a function type (a ref to a val, https://github.com/dotty-cps-async/dotty-cps-async/issues/199)
+                // is called via `apply`
+                val fun = lambdaTree.tpe.widen match
+                  case _: MethodicType => lambdaTree
+                  case _               => Select(lambdaTree, "apply".toTermName)
+                val unflattenCall = Apply(fun, tss.head)
                 applyFlatten(unflattenCall).changeOwner(expr.owner, meth)
               },
               Nil,

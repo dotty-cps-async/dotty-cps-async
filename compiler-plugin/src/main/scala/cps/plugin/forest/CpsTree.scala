@@ -986,71 +986,54 @@ case class OpaqueAsyncLambdaTermCpsTree(
 
   override def transformed(using Context, CpsTopLevelContext): Tree = transformedTree
 
+  /** `(params) => runtimeAwait.await(f(params))`, where `f` is the value of the transformed tree (a function, which returns a
+    * value in the monad). The value is computed once, before the new lambda (as the value of a function, which is not a lambda
+    * literal), when it is not a reference (https://github.com/dotty-cps-async/dotty-cps-async/issues/199).
+    */
   override def applyRuntimeAwait(runtimeAwait: tpd.Tree)(using Context, CpsTopLevelContext): CpsTree = {
+    bodyKind match
+      case AsyncKind.AsyncLambda(_) =>
+        throw CpsTransformException(s"Can't apply runtime await to a function which returns a function", origin.srcPos)
+      case _ =>
     val tpe = transformedTree.tpe.widen.dealias
-    if (defn.isFunctionType(tpe) || defn.isContextFunctionType(tpe)) {
-      val argTypes = tpe.argTypes
-      val resultType = tpe.resultType
-      val (mtRes, optParamType) = summon[CpsTopLevelContext].monadType match
-        case HKTypeLambda(params, resType) =>
-          // TODO: check that type-lambda have one argument and throw if nof
-          (resType, params.headOption)
-        case other => (other, None)
-      val cntBase = tpe.baseType(mtRes.typeSymbol)
-      if (!cntBase.exists) {
-        throw CpsTransformException(s"Result type of ${tpe.show} should be wrapped into monad", origin.srcPos)
-      }
-      val unwrappedReturnType = cntBase match
-        case AppliedType(base, cntArgs) =>
-          cntArgs match
-            case List(arg) => arg
-            case other =>
-              if (optParamType.isDefined) {
-                //  TODO:  unify AppliedType with HKTypeLambda.resultType
-                //   place of optParamType will be our unwrapped.
-                ???
-              } else {
-                throw CpsTransformException(
-                  s"Can't unwrapped base type of ${cntBase.show} in the reuslt of ${tpe.show} ",
-                  origin.srcPos
-                )
-              }
-        case other =>
-          throw CpsTransformException(
-            s"Expected that result type of AsyncLambda(${tpe.show}) is AppliedType, we have ",
-            origin.srcPos
-          )
-      val mt = if (defn.isContextFunctionType(tpe)) {
-        ContextualMethodType(paramNames = tpe.firstParamNames)(_ => argTypes, _ => unwrappedReturnType)
-      } else {
-        MethodType(paramNames = tpe.firstParamNames)(_ => argTypes, _ => unwrappedReturnType)
-      }
-      val nLambdaSym = Symbols.newAnonFun(owner, mt)
-      val lambda = Closure(
-        nLambdaSym,
-        tss => {
-          val nBody = Apply(
-            Apply(
-              TypeApply(runtimeAwait, List(TypeTree(unwrappedReturnType))),
-              List(
-                Apply(
-                  Select(transformedTree, "apply".toTermName),
-                  tss.head
-                )
-              )
-            ),
-            List(
-              tctx.cpsMonadRef,
-              tctx.cpsDirectOrSimpleContextRef
-            )
-          )
-          nBody
-        }
+    val shiftedMt = TransformUtil
+      .methodTypeFromFunctionType(tpe, origin.srcPos)
+      .getOrElse(
+        throw CpsTransformException(s"Can't apply runtime await to ${tpe.show}: expected function type", origin.srcPos)
       )
-      CpsTree.pure(origin, owner, lambda)
-    } else {
-      throw CpsTransformException(s"Can't apply runtime await to ${tpe.show}: expected function type", origin.srcPos)
-    }
+    val mtRes = tctx.monadType match
+      case HKTypeLambda(params, resType) => resType
+      case other                         => other
+    val unwrappedReturnType = shiftedMt.resType.baseType(mtRes.typeSymbol) match
+      case AppliedType(base, List(arg)) => arg
+      case other =>
+        throw CpsTransformException(
+          s"Can't apply runtime await to ${tpe.show}: can't find the value type of the result in ${tctx.monadType.show}",
+          origin.srcPos
+        )
+    val (optValDef, fun) = transformedTree match
+      case _: Ident => (None, transformedTree)
+      case _ =>
+        val funSym = newSymbol(owner, "asyncFun".toTermName, Flags.Synthetic, tpe, NoSymbol)
+        val valDef = ValDef(funSym.asTerm, transformedTree.changeOwner(owner, funSym)).withSpan(origin.span)
+        (Some(valDef), ref(funSym).withSpan(origin.span))
+    val mt = MethodType(shiftedMt.paramNames)(_ => shiftedMt.paramInfos, _ => unwrappedReturnType)
+    val nLambdaSym = Symbols.newAnonFun(owner, mt)
+    val lambda = Closure(
+      nLambdaSym,
+      tss =>
+        Apply(
+          Apply(
+            TypeApply(Select(runtimeAwait, "await".toTermName), List(TypeTree(unwrappedReturnType))),
+            List(Apply(Select(fun, "apply".toTermName), tss.head))
+          ),
+          List(tctx.cpsNonDirectContext)
+        ).withSpan(origin.span)
+    )
+    val tree = optValDef match
+      case Some(valDef) => Block(List(valDef), lambda).withSpan(origin.span)
+      case None         => lambda
+    CpsTree.pure(origin, owner, tree)
   }
 
   override def changeOwner(newOwner: Symbol)(using Context): CpsTree = {

@@ -69,6 +69,18 @@ class Test18Loom {
     )
   }
 
+  // https://github.com/dotty-cps-async/dotty-cps-async/issues/199
+  @Test
+  def testTryLambdaArg() = {
+    compileAndRunTestAfterCommon("testdata/set18loom/m6", "cpsloomtest.TestTryLambdaArg",
+      DotcInvocationArgs(checkAll = true,
+        extraDotcArgs = List(
+          // "-Vprint:rssh.cps"
+        )
+      )
+    )
+  }
+
 
 }
 
