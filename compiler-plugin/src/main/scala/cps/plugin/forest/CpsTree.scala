@@ -521,11 +521,17 @@ sealed trait AsyncBranchesCpsTree extends AsyncCpsTree {
   override def valueType(using Context, CpsTopLevelContext): Type =
     keptType.getOrElse(super.valueType)
 
+  // Each branch is put into the monad with type `expected`. A branch of a narrower type, which stays `F` of this type (`throw`,
+  // `await` of `F["a"]`), is cast to `expected`: with an invariant `F`, `F[Nothing]` does not conform to `F[expected]`.
   override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
-    if (valueType <:< expected) then this
+    if (valueType <:< expected || vInternalAsyncKind != AsyncKind.Sync) then this
     else
-      val nBranches = branches.map(_.withExpectedType(expected))
       val expectedInMonad = tctx.monadType.appliedTo(expected)
+      val nBranches = branches.map { branch =>
+        val nBranch = branch.withExpectedType(expected)
+        if (!(nBranch.transformedType <:< expectedInMonad) && branch.originType <:< expected) then branch.castOriginType(expected)
+        else nBranch
+      }
       if (nBranches.forall(_.transformedType <:< expectedInMonad)) then withBranches(nBranches, origin, Some(expected))
       else this
 

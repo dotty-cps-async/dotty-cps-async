@@ -5,8 +5,8 @@
 // `if` / `match` with an async branch, whose value is bound to a val, assigned to a var or returned from `async`, where the
 // declared type requires the literal types (`"a" | "b"`). The plugin put the branches into the monad with the widened type
 // (`F[String]`) before the declared type was known: the trees failed -Ycheck:all (added by cc.TestsCli).
-// `CompletableFuture` is an invariant monad. Also the value of an `if` in a case of a `match` of a wider type, and of
-// branches of different types (cast to the type of the match).
+// `CompletableFuture` is an invariant monad: a branch of a narrower type (`throw`, `await` of `F["a"]`) is cast. Also the
+// value of an `if` in a case of a `match` of a wider type, and of branches of different types (cast to the type of the match).
 // (Plugin only: a direct-style function with such a result, compiler-plugin/testdata/set26literalWiden.)
 
 import cps.*
@@ -102,5 +102,13 @@ def pick(s: "a" | "b"): Boolean = s == "b"
     s == 1 && t == 1
   }
   assert(runCF(c10), "c10")
+
+  val c11 = async[CompletableFuture] {
+    val s: "a" | "b" = if (await(cf(true))) { await(cf(1)); "a" } else throw IllegalStateException("c11")
+    val t: "a" | "b" = if (flag) await(cf["a"]("a")) else "b"
+    val u: "a" | "b" = if (flag) (if (await(cf(true))) { await(cf(1)); "a" } else throw IllegalStateException("c11")) else "b"
+    s == "a" && t == "a" && u == "a"
+  }
+  assert(runCF(c11), "c11")
 
   println("Ok")
