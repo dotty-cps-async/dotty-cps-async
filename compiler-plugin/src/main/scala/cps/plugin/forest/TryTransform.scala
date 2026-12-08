@@ -77,7 +77,7 @@ object TryTransform {
       case (AsyncKind.AsyncLambda(bodyKind), AsyncKind.AsyncLambda(casesBodyKind)) =>
         if (bodyKind != casesBodyKind) then
           throw CpsTransformException(s"Non-compatible async shape in try expression and handlers", origin.srcPos)
-        val nCases = cases.transformedCaseDefs(cpsExpr.asyncKind, origin.tpe.widen, nesting)
+        val nCases = cases.transformedCaseDefs(cpsExpr.asyncKind, origin.tpe.widenUnion, nesting)
         generateLambdaTry(origin, owner, cpsExpr, bodyKind, nCases, None)
       case _ =>
         val targetKind = cpsExpr.asyncKind unify casesAsyncKind match
@@ -119,7 +119,7 @@ object TryTransform {
       case (AsyncKind.AsyncLambda(bodyKind), AsyncKind.AsyncLambda(casesBodyKind), _) =>
         if (bodyKind != casesBodyKind) then
           throw CpsTransformException(s"Non-compatible async shape in try expression and handlers", origin.srcPos)
-        val nCases = cases.transformedCaseDefs(cpsExpr.asyncKind, origin.tpe.widen, nesting)
+        val nCases = cases.transformedCaseDefs(cpsExpr.asyncKind, origin.tpe.widenUnion, nesting)
         generateLambdaTry(origin, owner, cpsExpr, bodyKind, nCases, Some(cpsFinalizer))
       case (exprKind, casesKind, _) =>
         exprKind.unify(casesKind) match
@@ -133,7 +133,9 @@ object TryTransform {
   }
 
   /** A try whose value is a lambda: the try stays in place, with the shifted lambdas as the values of the expression and of the
-    * cases. (They are not monadic values: `withAsyncErrorHandler` / `withAsyncFinalizer` can't get them.)
+    * cases. (They are not monadic values: `withAsyncErrorHandler` / `withAsyncFinalizer` can't get them.) The try is the right
+    * part of a val before the lambda (the val's ref): it is evaluated once, when the lambda is created, also when the lambda is
+    * unshifted or called via runtime await.
     *
     * An async finalizer is not supported: it should be finished before the lambda is used, but there is no representation of an
     * async value which is an async lambda (https://github.com/dotty-cps-async/dotty-cps-async/issues/199)
@@ -156,7 +158,10 @@ object TryTransform {
           )
         )
     val nTry = Try(cpsExpr.transformed, transformedCases, finalizer).withSpan(origin.span)
-    CpsTree.opaqueAsyncLambda(origin, owner, nTry, bodyKind)
+    val sym = newSymbol(owner, "tryLambda".toTermName, Flags.Synthetic, nTry.tpe.widen, NoSymbol)
+    val valDef = ValDef(sym.asTerm, nTry.changeOwner(owner, sym)).withSpan(origin.span)
+    val lambdaRef = CpsTree.opaqueAsyncLambda(origin, owner, ref(sym).withSpan(origin.span), bodyKind)
+    BlockBoundsCpsTree(SeqCpsTree(origin, owner, IndexedSeq(CpsTree.pure(valDef, owner, valDef)), lambdaRef))
   }
 
   private def generateWithAsyncFinalizerInTry(
