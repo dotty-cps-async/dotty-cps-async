@@ -54,11 +54,15 @@ object Test26m1 {
       case 1 => await(CompletableFuture.completedFuture(k)); "a"
       case _ => "b"
 
+  def abThrow(c: Boolean)(using CpsDirect[CompletableFuture]): "a" | "b" =
+    if (c) { await(CompletableFuture.completedFuture(1)); "a" }
+    else throw IllegalStateException("abThrow")
+
   def main(args: Array[String]): Unit = {
     val node = Node26()
     val h = Holder26("h")
     val r = async[CompletableFuture] {
-      List(ab(true), ab(false), b(), n(true), n(false), node.self eq node, abBranch(true), abCase(2))
+      List(ab(true), ab(false), b(), n(true), n(false), node.self eq node, abBranch(true), abCase(2), abThrow(true))
     }
     val f = async[Future] {
       val z: h.type = await[Future, h.type, Future](Future.successful[h.type](h)).self

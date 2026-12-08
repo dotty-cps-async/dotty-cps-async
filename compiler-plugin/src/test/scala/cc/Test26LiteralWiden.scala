@@ -21,7 +21,7 @@ class Test26LiteralWiden {
     assert(reporter.allErrors.isEmpty, "There should be no errors")
 
     println(s"output=${output}")
-    assert(output == "List(a, b, b, 1, 2, true, a, b, h)\n", s"unexpected output: ${output}")
+    assert(output == "List(a, b, b, 1, 2, true, a, b, a, h)\n", s"unexpected output: ${output}")
   }
 
 }
