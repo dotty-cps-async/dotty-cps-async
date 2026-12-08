@@ -21,15 +21,26 @@ case class CpsCaseDef(origin: CaseDef, cpsBody: CpsTree) {
       s"CpsCaseDef:transformBody, targetKind=${targetKind} cpsBody=${cpsBody.show}, cpsBody.kind=${cpsBody.asyncKind}",
       nesting
     )
+    val body = preparedBody(targetKind, originTargetType)
     val retval = targetKind match
+      case AsyncKind.Sync => body.unpure.get
+      case _              => body.transformed
+    Log.trace(s"CpsCaseDef:transformBody, retval=${retval.show}", nesting)
+    retval
+  }
+
+  /** The body with the type of the match, if it fits the async kind of the match.
+    */
+  def preparedBody(targetKind: AsyncKind, originTargetType: Type)(using Context, CpsTopLevelContext): CpsTree =
+    targetKind match
       case AsyncKind.Sync =>
-        cpsBody.castOriginType(originTargetType).unpure.get
+        cpsBody.castOriginType(originTargetType)
       case AsyncKind.Async(internalKind) =>
         cpsBody.asyncKind match
           case AsyncKind.Sync =>
-            cpsBody.castOriginType(originTargetType).transformed
+            cpsBody.castOriginType(originTargetType)
           case AsyncKind.Async(internalKind2) =>
-            if (internalKind == AsyncKind.Sync) then cpsBody.castOriginType(originTargetType).transformed
+            if (internalKind == AsyncKind.Sync) then cpsBody.castOriginType(originTargetType)
             else throw CpsTransformException(s"complex shape is not supported.", origin.srcPos)
           case AsyncKind.AsyncLambda(_) =>
             throw CpsTransformException("can't convert AsyncLambda to plain async case", origin.srcPos)
@@ -41,14 +52,11 @@ case class CpsCaseDef(origin: CaseDef, cpsBody: CpsTree) {
           case AsyncKind.Async(internalKind2) =>
             throw CpsTransformException(s"can't convert asysync case to asyncLambda", origin.srcPos)
           case AsyncKind.AsyncLambda(internalKind2) =>
-            if (internalKind1 == internalKind2) then cpsBody.castOriginType(originTargetType).transformed
+            if (internalKind1 == internalKind2) then cpsBody.castOriginType(originTargetType)
             else
               throw CpsTransformException(
                 s"can't convert asyncLambda case to asyncLambda with different internal kind",
                 origin.srcPos
               )
-    Log.trace(s"CpsCaseDef:transformBody, retval=${retval.show}", nesting)
-    retval
-  }
 
 }

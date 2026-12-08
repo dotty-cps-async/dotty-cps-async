@@ -11,6 +11,7 @@ import core.Names.*
 import ast.tpd.*
 import cps.plugin.*
 import cps.plugin.AsyncKind.Async
+import cps.plugin.forest.cases.CpsCaseDef
 import dotty.tools.dotc.ast.{tpd, untpd}
 import dotty.tools.dotc.ast.untpd.TypedSplice
 
@@ -23,6 +24,9 @@ import dotty.tools.dotc.ast.untpd.TypedSplice
   *    |    |- UnitCpsTree
   *    |- AsyncCpsTree
   *    |    |-  AsyncTermCpsTree
+  *    |    |-  AsyncBranchesCpsTree
+  *    |    |    |- IfCpsTree
+  *    |    |    |- MatchCpsTree
   *    |    | - MapCpsTree
   *    |    | - FlatMapCpsTree
   *    |- LambdaCpsTree
@@ -79,7 +83,8 @@ sealed trait CpsTree {
     * singleton type is required, `val s: "a" | "b" = await(f)`), the value is put into the monad with type `expected` itself: it
     * becomes [[valueType]]. (The term has a type, which conforms to `expected`.)
     *
-    * A tree, which was built with the widened type (an async term: `if` or `match` with async branches), stays as it is.
+    * The branches of `if` and `match` are put into the monad with type `expected` (see [[AsyncBranchesCpsTree]]). An async term,
+    * which was built with the widened type (`try` with async parts), stays as it is.
     */
   def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree = this
 
@@ -480,6 +485,144 @@ case class AsyncTermCpsTree(
   override def show(using Context): String = {
     s"AsyncTermCpsTree(t=${transformedTree.show}, k=Async(${vInternalAsyncKind}))"
   }
+
+}
+
+/** `if` or `match` with async branches and a sync condition or selector. The branches stay cps trees until the tree is built, so
+  * that they are put into the monad with the value type, which is known only where the value is used (see
+  * [[CpsTree.withExpectedType]]):
+  * {{{
+  *   val s: "a" | "b" = if (c) { await(f); "a" } else "b"
+  * }}}
+  * (https://github.com/dotty-cps-async/dotty-cps-async/issues/200).
+  *
+  * The condition, the selector, the patterns and the branches stay in the owner of the origin term (`branchesOwner`): the built
+  * tree is moved to `owner` as a whole, as the symbols, which are bound in a pattern, are used in the guard and in the body.
+  */
+sealed trait AsyncBranchesCpsTree extends AsyncCpsTree {
+
+  def branchesOwner: Symbol
+
+  def branches: List[CpsTree]
+
+  def vInternalAsyncKind: AsyncKind
+
+  /** the value type, which is required where the value is used, see [[CpsTree.withExpectedType]] */
+  def keptType: Option[Type]
+
+  def withBranches(branches: List[CpsTree], origin: Tree, keptType: Option[Type]): AsyncBranchesCpsTree
+
+  /** the tree with the transformed branches, in `branchesOwner` */
+  def build(transformedBranches: List[Tree])(using Context): Tree
+
+  override def internalAsyncKind(using Context, CpsTopLevelContext): AsyncKind =
+    vInternalAsyncKind
+
+  override def valueType(using Context, CpsTopLevelContext): Type =
+    keptType.getOrElse(super.valueType)
+
+  override def withExpectedType(expected: Type)(using Context, CpsTopLevelContext): CpsTree =
+    if (valueType <:< expected) then this
+    else
+      val nBranches = branches.map(_.withExpectedType(expected))
+      val expectedInMonad = tctx.monadType.appliedTo(expected)
+      if (nBranches.forall(_.transformedType <:< expectedInMonad)) then withBranches(nBranches, origin, Some(expected))
+      else this
+
+  // the value of each branch is cast
+  override def castOriginType(ntpe: Type)(using Context, CpsTopLevelContext): CpsTree =
+    if (originType =:= ntpe) then this
+    else withBranches(branches.map(_.castOriginType(ntpe)), Typed(origin, TypeTree(ntpe)).withSpan(origin.span), None)
+
+  override def normalizeAsyncKind(using Context, CpsTopLevelContext): CpsTree =
+    if (vInternalAsyncKind == AsyncKind.Sync) then this
+    else AsyncTermCpsTree(origin, owner, transformed, vInternalAsyncKind).normalizeAsyncKind
+
+  override def transformed(using Context, CpsTopLevelContext): Tree = {
+    val branchesCtx = summon[Context].withOwner(branchesOwner)
+    build(branches.map(_.transformed(using branchesCtx)))(using branchesCtx)
+      .withSpan(origin.span)
+      .changeOwner(branchesOwner, owner)
+  }
+
+  override def appendInBlock(next: CpsTree)(using Context, CpsTopLevelContext): CpsTree = {
+    next.asyncKind match
+      case AsyncKind.Async(_) =>
+        FlatMapCpsTree(origin, owner, this, FlatMapCpsTreeArgument(None, next))
+      case _ =>
+        MapCpsTree(origin, owner, this, MapCpsTreeArgument(None, next))
+  }
+
+}
+
+/** @param cond
+  *   the sync condition
+  */
+case class IfCpsTree(
+    override val origin: Tree,
+    override val owner: Symbol,
+    override val branchesOwner: Symbol,
+    cond: Tree,
+    thenp: CpsTree,
+    elsep: CpsTree,
+    override val vInternalAsyncKind: AsyncKind,
+    override val keptType: Option[Type] = None
+) extends AsyncBranchesCpsTree {
+
+  override def branches: List[CpsTree] = List(thenp, elsep)
+
+  override def withBranches(branches: List[CpsTree], origin: Tree, keptType: Option[Type]): IfCpsTree =
+    branches match
+      case List(nThenp, nElsep) => copy(origin = origin, thenp = nThenp, elsep = nElsep, keptType = keptType)
+      case _                    => throw CpsTransformException("IfCpsTree: two branches expected", origin.srcPos)
+
+  override def build(transformedBranches: List[Tree])(using Context): Tree =
+    transformedBranches match
+      case List(tThenp, tElsep) => If(cond, tThenp, tElsep)
+      case _                    => throw CpsTransformException("IfCpsTree: two branches expected", origin.srcPos)
+
+  override def withOrigin(term: Tree): IfCpsTree =
+    copy(origin = term)
+
+  override def changeOwner(newOwner: Symbol)(using Context): IfCpsTree =
+    copy(owner = newOwner)
+
+  override def show(using Context): String =
+    s"IfCpsTree(${cond.show},${thenp.show},${elsep.show})"
+
+}
+
+/** @param selector
+  *   the sync selector
+  * @param cases
+  *   the cases, with bodies of the type of the match, which fit its async kind
+  */
+case class MatchCpsTree(
+    override val origin: Tree,
+    override val owner: Symbol,
+    override val branchesOwner: Symbol,
+    selector: Tree,
+    cases: List[CpsCaseDef],
+    override val vInternalAsyncKind: AsyncKind,
+    override val keptType: Option[Type] = None
+) extends AsyncBranchesCpsTree {
+
+  override def branches: List[CpsTree] = cases.map(_.cpsBody)
+
+  override def withBranches(branches: List[CpsTree], origin: Tree, keptType: Option[Type]): MatchCpsTree =
+    copy(origin = origin, cases = cases.zip(branches).map((c, b) => c.copy(cpsBody = b)), keptType = keptType)
+
+  override def build(transformedBranches: List[Tree])(using Context): Tree =
+    Match(selector, cases.zip(transformedBranches).map((c, b) => CaseDef(c.origin.pat, c.origin.guard, b)))
+
+  override def withOrigin(term: Tree): MatchCpsTree =
+    copy(origin = term)
+
+  override def changeOwner(newOwner: Symbol)(using Context): MatchCpsTree =
+    copy(owner = newOwner)
+
+  override def show(using Context): String =
+    s"MatchCpsTree(${selector.show},${cases.map(_.cpsBody.show).mkString(",")})"
 
 }
 

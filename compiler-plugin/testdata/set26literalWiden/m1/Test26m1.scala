@@ -13,7 +13,7 @@ given cps.macros.flags.UseCompilerPlugin.type = cps.macros.flags.UseCompilerPlug
 
 /** Literal and singleton types of async values, which are required by the declared type, with the invariant monad
   * `CompletableFuture` (https://github.com/dotty-cps-async/dotty-cps-async/issues/167):
-  *   - direct-style functions: the transformed body is `F` of the result type;
+  *   - direct-style functions: the transformed body is `F` of the result type (also `if` / `match` with an async branch, #200);
   *   - a selection with a singleton type of a term from an awaited value (not supported by the macro, #179), with `Future`.
   */
 @experimental
@@ -44,11 +44,21 @@ object Test26m1 {
   def n(c: Boolean)(using CpsDirect[CompletableFuture]): Int =
     if (await(CompletableFuture.completedFuture(c))) 1 else 2
 
+  // https://github.com/dotty-cps-async/dotty-cps-async/issues/200
+  def abBranch(c: Boolean)(using CpsDirect[CompletableFuture]): "a" | "b" =
+    if (c) { await(CompletableFuture.completedFuture(1)); "a" }
+    else "b"
+
+  def abCase(k: Int)(using CpsDirect[CompletableFuture]): "a" | "b" =
+    await(CompletableFuture.completedFuture(k)) match
+      case 1 => await(CompletableFuture.completedFuture(k)); "a"
+      case _ => "b"
+
   def main(args: Array[String]): Unit = {
     val node = Node26()
     val h = Holder26("h")
     val r = async[CompletableFuture] {
-      List(ab(true), ab(false), b(), n(true), n(false), node.self eq node)
+      List(ab(true), ab(false), b(), n(true), n(false), node.self eq node, abBranch(true), abCase(2))
     }
     val f = async[Future] {
       val z: h.type = await[Future, h.type, Future](Future.successful[h.type](h)).self
