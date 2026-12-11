@@ -39,16 +39,30 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     */
   case class InlinedDefBindingRecord(newSym: Symbol, cpsTree: CpsTree, oldDefDef: DefDef) extends InlinedBindingRecord
 
+  /** @param newBindings
+    *   the new bindings, in the reverse order
+    * @param awaitedRhs
+    *   the right part of an async binding (of a value parameter), by the symbol of its val in `newBindings`: the val has no
+    *   right part, the right part is awaited into it
+    */
   case class InlinedBindingsRecord(
       changes: HashMap[Symbol, InlinedBindingRecord],
       newBindings: List[Definition],
-      awaitVals: List[ValDef]
+      awaitedRhs: HashMap[Symbol, CpsTree]
   )
 
-  def runInlined(origin: Inlined, expectedType: Option[TypeRepr], asExpected: Boolean = false)(owner: Symbol): CpsTree =
+  /** @param inlined
+    *   the inlined term. Its bindings can be owned by another symbol than `owner` (`InlinedTreeTransform.run` passes the
+    *   splice owner; the right part of a binding of an outer inlined term is transformed with the owner of that term, not with
+    *   the binding): then the term is moved to `owner` (with new symbols of the bindings), for which the new trees are built.
+    *   The bindings after an async binding are put into one block with the transformed body (#229), and `changeOwner` of a
+    *   single definition does not change its owner.
+    */
+  def runInlined(inlined: Inlined, expectedType: Option[TypeRepr], asExpected: Boolean = false)(owner: Symbol): CpsTree =
+    val origin = if (inlined.bindings.forall(_.symbol.owner == owner)) then inlined else inlined.changeOwner(owner)
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"Inlined, origin=${safeShow(origin)}")
     val monad = cpsCtx.monad.asTerm
-    val s0 = InlinedBindingsRecord(HashMap.empty, List.empty, List.empty)
+    val s0 = InlinedBindingsRecord(HashMap.empty, List.empty, HashMap.empty)
     val funValDefs = origin.bindings.zipWithIndex.foldLeft(s0) { (s, xi) =>
       val (x, i) = xi
       var debug = false
@@ -125,37 +139,28 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                   cpsRhs.syncOrigin match
                     case None =>
                       val newName = if (debug) name + "DEBUG" else name
-                      // bug in dotty
-                      // val newSym = Symbol.newVal(Symbol.spliceOwner, newName, cpsRhs.rtpe,  vx.symbol.flags, Symbol.noSymbol)
-                      val newSym = Symbol.newVal(Symbol.spliceOwner, newName, cpsRhs.rtpe, Flags.EmptyFlags, Symbol.noSymbol)
-                      val newValDef = ValDef(newSym, Some(cpsRhs.transformed.changeOwner(newSym)))
-
                       if (cpsRhs.isLambda) {
+                        // bug in dotty
+                        // val newSym = Symbol.newVal(Symbol.spliceOwner, newName, cpsRhs.rtpe,  vx.symbol.flags, Symbol.noSymbol)
+                        val newSym = Symbol.newVal(owner, newName, cpsRhs.rtpe, Flags.EmptyFlags, Symbol.noSymbol)
+                        val newValDef = ValDef(newSym, Some(cpsRhs.transformed.changeOwner(newSym)))
                         val resType = proxyAsyncLambda(cpsRhs) match
                           case Some(lambdaTree) => proxyLambdaResultType(tpt, lambdaTree)
                           case None             => TypeRepr.of[F].appliedTo(cpsRhs.otpe.widen)
                         val bindingRecord = InlinedFunBindingRecord(newSym, cpsRhs, rhs, resType)
                         s.copy(newBindings = newValDef :: s.newBindings, changes = s.changes.updated(vx.symbol, bindingRecord))
                       } else {
-                        // here awaits usage are internal  (we just use)
-                        val monadContext = cpsCtx.monadContext.asTerm
+                        // the argument is awaited into the val, before the next bindings (#229)
                         // bug in dotty.
                         //  TODO: find what flaga symbol have now and reproduce with minimal example
                         // val awaitValSym = Symbol.newVal(Symbol.spliceOwner, name+"$await", tpt.tpe,
                         //                                vx.symbol.flags, Symbol.noSymbol)
-                        val awaitValSym =
-                          Symbol.newVal(Symbol.spliceOwner, name + "$await", tpt.tpe, Flags.EmptyFlags, Symbol.noSymbol)
-                        val awaitVal = ValDef(
-                          awaitValSym,
-                          Some(
-                            generateAwaitFor(Ref(newSym), cpsRhs.otpe).changeOwner(awaitValSym)
-                          )
-                        )
+                        val awaitValSym = Symbol.newVal(owner, newName, tpt.tpe, Flags.EmptyFlags, Symbol.noSymbol)
                         val bindingRecord = InlinedValBindingRecord(awaitValSym, cpsRhs, vx)
                         s.copy(
-                          newBindings = newValDef :: s.newBindings,
+                          newBindings = ValDef(awaitValSym, None) :: s.newBindings,
                           changes = s.changes.updated(vx.symbol, bindingRecord),
-                          awaitVals = awaitVal :: s.awaitVals
+                          awaitedRhs = s.awaitedRhs.updated(awaitValSym, cpsRhs)
                         )
                       }
                     case Some(term) =>
@@ -163,7 +168,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                         //  buf in dotty ?
                         //    TODO: uncomment and debug to submit
                         // val newSym = Symbol.newVal(Symbol.spliceOwner, name, vx.tpt.tpe,  vx.symbol.flags, Symbol.noSymbol)
-                        val newSym = Symbol.newVal(Symbol.spliceOwner, name, vx.tpt.tpe, Flags.EmptyFlags, Symbol.noSymbol)
+                        val newSym = Symbol.newVal(owner, name, vx.tpt.tpe, Flags.EmptyFlags, Symbol.noSymbol)
                         val newValDef = ValDef(newSym, Some(term.changeOwner(newSym)))
                         val bindingRecord = InlinedValBindingRecord(newSym, cpsRhs, vx)
                         s.copy(newBindings = newValDef :: s.newBindings, changes = s.changes.updated(vx.symbol, bindingRecord))
@@ -211,8 +216,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
         case nonValDef =>
           s.copy(newBindings = x :: s.newBindings)
     }
-    var usedAwaitVals = Set.empty[Symbol]
-    val bodyWithoutAwaits =
+    val body =
       if (!funValDefs.changes.isEmpty) {
         val transformer = new PatternAwareTreeMap {
 
@@ -292,7 +296,6 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                             if binding.cpsTree.isAsync then throw asyncNonLambdaProxyError(binding)
                             else Ref(binding.newSym)
                       case binding: InlinedValBindingRecord =>
-                        usedAwaitVals = usedAwaitVals + binding.newSym
                         Ref(binding.newSym)
                       case binding: InlineCpsDirectBindingRecord =>
                         Ref(binding.newSym)
@@ -308,20 +311,6 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       } else {
         origin.body
       }
-    // each async argument (of a value parameter) is awaited, in the order of the arguments: a used one into its val, an unused
-    // one as a statement (it was dropped, #228)
-    val awaitVals: List[Statement] = funValDefs.awaitVals.reverse.map { awaitVal =>
-      if (usedAwaitVals.contains(awaitVal.symbol)) then awaitVal
-      else awaitVal.rhs.get.changeOwner(Symbol.spliceOwner)
-    }
-    val body =
-      if (!awaitVals.isEmpty) {
-        bodyWithoutAwaits.changeOwner(Symbol.spliceOwner) match
-          case block @ Block(statements, last) =>
-            TransformUtil.prependStatementsToBlock(awaitVals, block)
-          case other => Block(awaitVals, other)
-      } else
-        bodyWithoutAwaits
 
     if (cpsCtx.flags.debugLevel >= 15) then
       try cpsCtx.log(s"runInline, body=${body.show}")
@@ -344,8 +333,20 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
           case None           => cpsBodyOfNewBindings
       else cpsBodyOfNewBindings
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"runInline, cpsBody=${cpsBody}")
+    // the bindings are evaluated in their order: the ones before the first async binding stay the bindings of the inlined term,
+    // each async binding (also of an argument, which the body does not use) is awaited into its val before the next bindings
+    // (#229)
+    val (syncBindings, nextBindings) =
+      funValDefs.newBindings.reverse.span(b => !funValDefs.awaitedRhs.contains(b.symbol))
+    val cpsBindingsAndBody = nextBindings.foldRight(cpsBody) { (binding, next) =>
+      binding match
+        case awaitVal @ ValDef(_, _, _) if funValDefs.awaitedRhs.contains(awaitVal.symbol) =>
+          ValCpsTree(owner, awaitVal, funValDefs.awaitedRhs(awaitVal.symbol), next)
+        case other =>
+          PureCpsTree(owner, other).appendFinal(next)
+    }
     if (origin.bindings.isEmpty) then cpsBody
-    else InlinedCpsTree(owner, origin, funValDefs.newBindings.reverse, cpsBody)
+    else InlinedCpsTree(owner, origin, syncBindings, cpsBindingsAndBody)
 
   /** The lambda, which is `term` itself or is in wrappers without definitions (a block without statements, an inlined term
     * without bindings): the proxy with `term` as the right part can be built from the lambda alone. A lambda in an inlined
