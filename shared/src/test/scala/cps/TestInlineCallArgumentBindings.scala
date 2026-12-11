@@ -23,6 +23,21 @@ object TestInlineCallArgumentBindings {
 
   transparent inline def twice(x: Int): Int = x + x
 
+  // `mkNext` and `mkLogged` return the result of another inline call (a lambda, which refers to a binding with effects)
+  var inlineCount = 0
+
+  var inlineLog = ""
+
+  def nextInlineCount(): Int = { inlineCount += 1; inlineCount }
+
+  def inlineLogged(x: Int): Int = { inlineLog += s"s$x;"; x }
+
+  def inlineLoggedF(x: Int): Future[Int] = { inlineLog += s"f$x;"; Future.successful(x) }
+
+  transparent inline def mkNext(g: Int => Int): Int => Int = mkA(nextInlineCount(), g)
+
+  transparent inline def mkLogged(g: Int => Int): Int => Int = mkA(inlineLogged(1), g)
+
   inline def usesCompilerPlugin: Boolean =
     scala.compiletime.summonFrom {
       case given cps.macros.flags.UseCompilerPlugin.type => true
@@ -94,6 +109,28 @@ class TestInlineCallArgumentBindings {
       assert(r == 13, s"r=$r")
       // the compiler plugin evaluates the binding after the async argument (#225)
       if (!usesCompilerPlugin) then assert(log == "s1;f2;", s"log=$log")
+    }
+    FutureCompleter(c)
+  }
+
+  @Test def testNestedInlineCallReturningAsyncLambda() = {
+    val c = async[Future] {
+      inlineCount = 0
+      val r = List(1, 2).map(mkNext(y => await(f(y, 1))))
+      assert(r == List(3, 4), s"r=$r")
+      assert(inlineCount == 1, s"inlineCount=$inlineCount")
+    }
+    FutureCompleter(c)
+  }
+
+  @Test def testNestedInlineCallBeforeLaterAsyncArgument() = {
+    val ops = Ops()
+    val c = async[Future] {
+      inlineLog = ""
+      val r = ops.ap(mkLogged(y => await(f(y, 10))), await(inlineLoggedF(2)))
+      assert(r == 13, s"r=$r")
+      // the compiler plugin evaluates the binding after the async argument (#225)
+      if (!usesCompilerPlugin) then assert(inlineLog == "s1;f2;", s"inlineLog=$inlineLog")
     }
     FutureCompleter(c)
   }
