@@ -712,23 +712,33 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
           appendValDefToNextTerm(nValDef, next.asInstanceOf[Term])
       result
 
+    /** The block is built for the owner of the val, and then moved to `owner`, as a block of `nested` in `appendValDef`: the
+      * val of a moved tree keeps its owner (see `changeOwner`).
+      */
     def appendValDefToNextTerm(valDef: ValDef, next: Term): Term =
-      next.changeOwner(owner) match
+      val valOwner = valDef.symbol.owner
+      val block = next.changeOwner(valOwner) match
         case x @ Lambda(params, term)   => Block(List(valDef), x)
         case block @ Block(stats, last) => TransformUtil.prependStatementToBlock(valDef, block)
         case other                      => Block(List(valDef), other)
+      if (valOwner == owner) then block else block.changeOwner(owner)
 
     def inCake[F1[_], T1, C1 <: CpsMonadContext[F1]](otherScope: TreeTransformScope[F1, T1, C1]): otherScope.ValCpsTree =
       otherScope.ValCpsTree(
         owner.asInstanceOf[otherScope.qctx.reflect.Symbol],
         valDef.asInstanceOf[otherScope.qctx.reflect.ValDef],
         rightPart.inCake(otherScope),
-        nested.inCake(otherScope)
+        nested.inCake(otherScope),
+        canBeLambda
       )
 
+    /** The val keeps its symbol and owner (`changeOwner` does not move a lone definition), and `nested`, which can refer to the
+      * val, is kept with the owner of the val: the block with the val is built for that owner and then moved to `owner`
+      * (`appendValDef`). The right part is moved in `transformed`.
+      */
     def changeOwner(newOwner: Symbol): ValCpsTree =
       if (newOwner eq owner) then this
-      else ValCpsTree(newOwner, valDef.changeOwner(newOwner), rightPart, nested.changeOwner(owner), canBeLambda)
+      else ValCpsTree(newOwner, valDef, rightPart, nested.changeOwner(valDef.symbol.owner), canBeLambda)
 
   end ValCpsTree
 
