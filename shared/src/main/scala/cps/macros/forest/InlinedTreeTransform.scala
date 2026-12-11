@@ -76,7 +76,9 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
               )
             else if (cpsBinding.isChanged) then
               val newSym = Symbol.newVal(owner, name, tpt.tpe, Flags.EmptyFlags, Symbol.noSymbol)
-              val mt = TransformUtil.lambdaMethodType(MethodTypeKind.Plain, params, resultType)
+              // the proxy of a context function parameter (`g: Int ?=> Int`) stays a context function
+              val methodKind = if (tpt.tpe.isContextFunctionType) MethodTypeKind.Contextual else MethodTypeKind.Plain
+              val mt = TransformUtil.lambdaMethodType(methodKind, params, resultType)
               val newValDef = ValDef(
                 newSym,
                 cpsBinding.syncOrigin.map(body =>
@@ -306,7 +308,12 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       } else {
         origin.body
       }
-    val awaitVals = funValDefs.awaitVals.filter(x => usedAwaitVals.contains(x.symbol))
+    // each async argument (of a value parameter) is awaited, in the order of the arguments: a used one into its val, an unused
+    // one as a statement (it was dropped, #228)
+    val awaitVals: List[Statement] = funValDefs.awaitVals.reverse.map { awaitVal =>
+      if (usedAwaitVals.contains(awaitVal.symbol)) then awaitVal
+      else awaitVal.rhs.get.changeOwner(Symbol.spliceOwner)
+    }
     val body =
       if (!awaitVals.isEmpty) {
         bodyWithoutAwaits.changeOwner(Symbol.spliceOwner) match
@@ -328,8 +335,8 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
         cpsCtx.log(s"fubValDef changes binding: ${b}")
       }
     val cpsBodyOfNewBindings = runRoot(body, expectedType = expectedType, asExpected = asExpected)(owner)
-    // a sync body, which refers to the changed bindings, is changed, also when it is not changed by its own transformation: the
-    // inlined term is then built from the new bindings and `body`, not kept as `origin` (#228)
+    // when a binding is changed, the inlined term is changed: a sync body, which is not changed by its own transformation, is
+    // marked as changed, so the term is built from the new bindings and `body`, not kept as `origin` (#228)
     val cpsBody =
       if (funValDefs.changes.nonEmpty && !cpsBodyOfNewBindings.isChanged) then
         cpsBodyOfNewBindings.syncOrigin match

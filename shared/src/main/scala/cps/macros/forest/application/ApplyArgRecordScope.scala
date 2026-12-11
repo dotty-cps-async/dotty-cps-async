@@ -593,7 +593,11 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
       optShiftType match
         case None =>
           // not shifted: the argument is sync, it can be changed (a lambda with the result in the monad is unshifted, #228)
-          if (cpsTree.isChanged) then cpsTree.syncOrigin.getOrElse(term) else term
+          if (cpsTree.isChanged) then
+            cpsTree.syncOrigin.getOrElse(
+              throw MacroError("Internal error: an async by-name argument is not shifted", posExprs(term))
+            )
+          else term
         case Some(shiftType) =>
           // A sync argument is cast to the type, with which it is transformed, before it is put into the monad: it keeps a
           // literal type, required by the parameter, and does not keep singleton types of terms (#177). So is an async argument,
