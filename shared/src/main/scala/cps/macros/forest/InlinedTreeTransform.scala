@@ -43,7 +43,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     *   the new bindings, in the reverse order
     * @param awaitedRhs
     *   the right part of an async binding (of a value parameter), by the symbol of its val in `newBindings`: the val has no
-    *   right part, the right part is awaited into it
+    *   right part, the right part is awaited into it (or without a val, when the body does not use it)
     */
   case class InlinedBindingsRecord(
       changes: HashMap[Symbol, InlinedBindingRecord],
@@ -155,7 +155,8 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                         //  TODO: find what flaga symbol have now and reproduce with minimal example
                         // val awaitValSym = Symbol.newVal(Symbol.spliceOwner, name+"$await", tpt.tpe,
                         //                                vx.symbol.flags, Symbol.noSymbol)
-                        val awaitValSym = Symbol.newVal(owner, newName, tpt.tpe, Flags.EmptyFlags, Symbol.noSymbol)
+                        // synthetic, as an inline proxy (`newVal` does not accept `InlineProxy`): not reported by `-Wunused`
+                        val awaitValSym = Symbol.newVal(owner, newName, tpt.tpe, Flags.Synthetic, Symbol.noSymbol)
                         val bindingRecord = InlinedValBindingRecord(awaitValSym, cpsRhs, vx)
                         s.copy(
                           newBindings = ValDef(awaitValSym, None) :: s.newBindings,
@@ -216,6 +217,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
         case nonValDef =>
           s.copy(newBindings = x :: s.newBindings)
     }
+    var usedAwaitVals = Set.empty[Symbol]
     val body =
       if (!funValDefs.changes.isEmpty) {
         val transformer = new PatternAwareTreeMap {
@@ -296,6 +298,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                             if binding.cpsTree.isAsync then throw asyncNonLambdaProxyError(binding)
                             else Ref(binding.newSym)
                       case binding: InlinedValBindingRecord =>
+                        usedAwaitVals = usedAwaitVals + binding.newSym
                         Ref(binding.newSym)
                       case binding: InlineCpsDirectBindingRecord =>
                         Ref(binding.newSym)
@@ -334,19 +337,48 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       else cpsBodyOfNewBindings
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"runInline, cpsBody=${cpsBody}")
     // the bindings are evaluated in their order: the ones before the first async binding stay the bindings of the inlined term,
-    // each async binding (also of an argument, which the body does not use) is awaited into its val before the next bindings
-    // (#229)
+    // each async binding is awaited before the next bindings (#229): into its val, or without a val when the body does not use
+    // it (the argument is awaited also then, #228)
     val (syncBindings, nextBindings) =
       funValDefs.newBindings.reverse.span(b => !funValDefs.awaitedRhs.contains(b.symbol))
+    if (nextBindings.nonEmpty && cpsBody.isLambda) then
+      // the lambda would be built after the await, as a value in the monad
+      throw MacroError(
+        "async lambda, which is the result of an inline call, can't be built after an async argument of the call is awaited",
+        posExprs(origin)
+      )
     val cpsBindingsAndBody = nextBindings.foldRight(cpsBody) { (binding, next) =>
       binding match
         case awaitVal @ ValDef(_, _, _) if funValDefs.awaitedRhs.contains(awaitVal.symbol) =>
-          ValCpsTree(owner, awaitVal, funValDefs.awaitedRhs(awaitVal.symbol), next)
+          val cpsRhs = funValDefs.awaitedRhs(awaitVal.symbol)
+          if (usedAwaitVals.contains(awaitVal.symbol)) then ValCpsTree(owner, awaitVal, cpsRhs, next)
+          else discardValueThen(owner, cpsRhs, next)
         case other =>
           PureCpsTree(owner, other).appendFinal(next)
     }
     if (origin.bindings.isEmpty) then cpsBody
     else InlinedCpsTree(owner, origin, syncBindings, cpsBindingsAndBody)
+
+  /** `cpsRhs` (async), whose value is not used, then `next`: `map` / `flatMap` with a lambda, which discards the value. The
+    * parameter of the lambda is a given: `-Wunused` would report an unused explicit parameter (also a parameter bound to an unused
+    * val, when the compiler folds the body to a constant: `{ val a = x; 1 }` of type `1`), as for the context parameter of
+    * `async` (#143).
+    */
+  def discardValueThen(owner: Symbol, cpsRhs: CpsTree, next: CpsTree): CpsTree =
+    val rhsType = TransformUtil.veryWiden(cpsRhs.otpe, widenLiterals = false)
+    val (source, sourceType) = monadSource(cpsRhs, rhsType, cpsRhs.castOtpe(rhsType).transformed)
+    val nextType = TransformUtil.veryWiden(next.otpe, widenLiterals = false)
+    val (combinator, lambdaResultType, lambdaBody) = next.syncOrigin match
+      case Some(syncNext) => (mapSymbol, nextType, syncNext)
+      case None           => (flatMapSymbol, TypeRepr.of[F].appliedTo(nextType), next.transformed)
+    val lambda = TransformUtil.contextLambdaAsFunction(owner, "x", sourceType, lambdaResultType)((lambdaOwner, _) =>
+      lambdaBody.changeOwner(lambdaOwner)
+    )
+    val term = cpsCtx.monad.asTerm
+      .select(combinator)
+      .appliedToTypes(List(sourceType, nextType))
+      .appliedToArgss(List(List(source.changeOwner(owner)), List(lambda)))
+    AwaitSyncCpsTree(owner, term, nextType)
 
   /** The lambda, which is `term` itself or is in wrappers without definitions (a block without statements, an inlined term
     * without bindings): the proxy with `term` as the right part can be built from the lambda alone. A lambda in an inlined

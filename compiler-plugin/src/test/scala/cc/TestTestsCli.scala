@@ -101,4 +101,13 @@ class TestTestsCli {
   @Test def ifMatchLiteralPlugin(): Unit =
     TestsCli.check(ifMatchLiteral, usePlugin = true, expectedOutput = Some("Ok\n"))
 
+  // https://github.com/dotty-cps-async/dotty-cps-async/issues/229
+  val inlineUnusedAsyncArg = "t2026_12_11_inline_unused_async_arg"
+
+  @Test def inlineUnusedAsyncArgMacro(): Unit =
+    TestsCli.check(inlineUnusedAsyncArg, usePlugin = false, expectedOutput = Some("List(1, 2, 3, 41, 5)\n"))
+
+  @Test def inlineUnusedAsyncArgPlugin(): Unit =
+    TestsCli.check(inlineUnusedAsyncArg, usePlugin = true, expectedOutput = Some("List(1, 2, 3, 41, 5)\n"))
+
 }

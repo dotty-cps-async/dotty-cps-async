@@ -19,6 +19,10 @@ object TestInlineAsyncLambdaResultRestriction {
 
   transparent inline def id(g: Int => Int): Int => Int = g
 
+  transparent inline def mkA(k: Int, g: Int => Int): Int => Int = x => g(x) + k
+
+  transparent inline def applyTo(x: Int, g: Int => Int): Int = g(x)
+
   def f(a: Int, b: Int): Future[Int] = Future.successful(a + b)
 
   inline def usesCompilerPlugin: Boolean =
@@ -83,6 +87,25 @@ class TestInlineAsyncLambdaResultRestriction {
       }
     """)
     checkErrors(errors, "a qualifier of a selection (apply)")
+  }
+
+  // the call has an async argument: the lambda would be built after its await, as a value in the monad (#229)
+  @Test def testAfterAsyncArgumentPassedToMethod(): Unit = {
+    val errors = scala.compiletime.testing.typeCheckErrors("""
+      async[Future] {
+        List(1, 2).map(mkA(await(f(1, 0)), y => y + await(f(y, 1))))
+      }
+    """)
+    checkErrors(errors, "built after an async argument of the call is awaited")
+  }
+
+  @Test def testAfterAsyncArgumentPassedToInlineMethod(): Unit = {
+    val errors = scala.compiletime.testing.typeCheckErrors("""
+      async[Future] {
+        applyTo(1, mkA(await(f(1, 0)), y => y + await(f(y, 1))))
+      }
+    """)
+    checkErrors(errors, "built after an async argument of the call is awaited")
   }
 
 }
