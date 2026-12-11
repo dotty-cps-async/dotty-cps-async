@@ -181,6 +181,9 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
               e1.append(s)
             case e1: ApplyArgPrecalcTermRecord =>
               e.append(s)
+            case e1: ApplyArgInlinedRecord =>
+              // append is called only when an argument is async
+              if (e1.usePrepend(true)) then e1.append(s) else s
             case _: ApplyArgLambdaRecord => s
             case _ => // incorrect warning
               throw MacroError("Impossible: repeated inside repeated", term.asExpr)
@@ -633,26 +636,54 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
 
   }
 
+  /** An argument of a value parameter, which is the call of an inline method with bindings (`Inlined(call, bindings, body)`):
+    * `nested` is the record of the body, which can refer to the bindings. When the argument is evaluated before the call
+    * (`usePrepend`), the rest of the computation is in the scope of the bindings (`append`). Otherwise the bindings stay in the
+    * call with the argument: `Inlined(call, bindings, <argument of nested>)`, e.g. for a shifted async lambda, which refers to the
+    * proxy of an async lambda (https://github.com/dotty-cps-async/dotty-cps-async/issues/216).
+    */
   case class ApplyArgInlinedRecord(tree: InlinedCpsTree, nested: ApplyArgRecord) extends ApplyArgRecord {
     def index: Int = nested.index
     def term: Term =
       Inlined(tree.origin.call, tree.bindings, nested.term)
     def hasShiftedLambda: Boolean = nested.hasShiftedLambda
     def isAsync: Boolean = nested.isAsync
-    def noOrderDepended = nested.noOrderDepended
+    def noOrderDepended = nested.noOrderDepended && bindingsNoOrderDepended
     def isCpsDirect: Boolean = nested.isCpsDirect
     def shouldBeChangedSync: Boolean = nested.shouldBeChangedSync
-    override def usePrepend(existsAsync: Boolean): Boolean = nested.usePrepend(existsAsync)
-    def identArg(existsAsync: Boolean): Term = nested.identArg(existsAsync)
-    def deferredArg(existsAsync: Boolean): Term = nested.deferredArg(existsAsync)
+
+    // the bindings with effects are evaluated before a later async argument, also when the body is not (a lambda)
+    override def usePrepend(existsAsync: Boolean): Boolean =
+      nested.usePrepend(existsAsync) || (existsAsync && !bindingsNoOrderDepended)
+
+    /** The bindings have no effects (the proxy of a lambda, the def proxy of a by-name parameter, a pure path): they can be
+      * evaluated after a later async argument.
+      */
+    private def bindingsNoOrderDepended: Boolean =
+      tree.bindings.forall {
+        case ValDef(_, _, Some(rhs)) => bareLambda(rhs).isDefined || termIsNoOrderDepended(rhs)
+        case _                       => true
+      }
+
+    private def withBindings(arg: Term): Term =
+      Inlined(tree.origin.call, tree.bindings, arg)
+
+    def identArg(existsAsync: Boolean): Term =
+      if (usePrepend(existsAsync)) then nested.identArg(existsAsync)
+      else withBindings(nested.identArg(existsAsync))
+
+    // not prepended: the original argument, which the plugin transforms
+    def deferredArg(existsAsync: Boolean): Term =
+      if (usePrepend(existsAsync)) then nested.deferredArg(existsAsync)
+      else tree.origin
+
     def shift(): ApplyArgRecord = copy(nested = nested.shift())
     def withRuntimeAwait(runtimeAwait: Term): ApplyArgRecord = copy(nested = nested.withRuntimeAwait(runtimeAwait))
+
+    // is called only when an argument is async (`usePrepend(false)` is false for all records)
     def append(a: CpsTree): CpsTree =
-      val na = nested.append(a)
-      if (na eq a)
-        a
-      else
-        InlinedCpsTree(tree.owner, tree.origin, tree.bindings, na)
+      val na = if (nested.usePrepend(true)) then nested.append(a) else a
+      InlinedCpsTree(tree.owner, tree.origin, tree.bindings, na)
   }
 
   /** A sync argument, which gives the same value without other effects when it is evaluated after a later async argument (also

@@ -142,6 +142,10 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
           if (bindings.isEmpty)
             val nested = buildApplyArgRecord(paramsDescriptor, body, acc.copy(records = IndexedSeq.empty))(owner).records.head
             acc.advance(nested)
+          else if (paramsDescriptor.isByName(acc.paramIndex)) then
+            // the bindings are a part of the by-name argument: they are evaluated at each evaluation of the argument (#216)
+            val cpsInlined = runInlined(inlined, expectedType, asExpected = isByName)(owner)
+            buildCpsTreeApplyArgRecord(paramsDescriptor, inlined, cpsInlined, acc, expectedType)(owner)
           else
             runInlined(inlined, expectedType, asExpected = isByName)(owner) match
               case inlined @ InlinedCpsTree(inlineOwner, origin, binding, cpsNested) =>
