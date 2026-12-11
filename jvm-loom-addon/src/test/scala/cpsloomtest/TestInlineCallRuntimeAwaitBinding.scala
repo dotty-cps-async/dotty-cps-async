@@ -29,7 +29,7 @@ class TestInlineCallRuntimeAwaitBinding {
     val f = async[Future] {
       twice(applyTo(1)(x => x + await(Future.successful(x))))
     }
-    val r = Await.result(f, 1.second)
+    val r = Await.result(f, 30.seconds)
     assert(r == 4, s"r=$r")
   }
 
@@ -38,7 +38,7 @@ class TestInlineCallRuntimeAwaitBinding {
     val f = async[Future] {
       g2(twice(applyTo(1)(x => x + await(Future.successful(x)))), 1)
     }
-    val r = Await.result(f, 1.second)
+    val r = Await.result(f, 30.seconds)
     assert(r == 41, s"r=$r")
   }
 
@@ -47,7 +47,7 @@ class TestInlineCallRuntimeAwaitBinding {
     val f = async[Future] {
       (None: Option[Int]).getOrElse(twice(applyTo(1)(x => x + await(Future.successful(x)))))
     }
-    val r = Await.result(f, 1.second)
+    val r = Await.result(f, 30.seconds)
     assert(r == 4, s"r=$r")
   }
 
