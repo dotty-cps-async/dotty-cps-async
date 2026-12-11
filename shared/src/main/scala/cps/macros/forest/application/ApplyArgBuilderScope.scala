@@ -228,6 +228,14 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
             val nextRecord =
               ApplyArgLambdaRecord(originLambda, acc.posIndex, cpsBody, None, None, isInMonad(otpe), owner, resultType)
             acc.advance(nextRecord)
+          case inlinedLambda @ InlinedCpsTree(_, origin, _, nested) =>
+            // the call of an inline method, which returns a lambda, in the body of an inlined argument: the lambda refers to the
+            // bindings (#216)
+            val nestedRecord =
+              buildCpsTreeApplyArgRecord(paramsDescriptor, origin.body, nested, acc.copy(records = IndexedSeq.empty), expectedType)(
+                owner
+              ).records.head
+            acc.advance(ApplyArgInlinedRecord(inlinedLambda, nestedRecord))
           case BlockCpsTree(blockOowner, prevs, last) =>
             // TODO: create instance of ApplyArgLambdaBlockRecord
             throw MacroError(s"Lambda inside blocks is not supported in arguments yet", posExpr(t))
