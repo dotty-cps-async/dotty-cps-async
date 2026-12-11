@@ -327,7 +327,15 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
       funValDefs.changes.foreach { b =>
         cpsCtx.log(s"fubValDef changes binding: ${b}")
       }
-    val cpsBody = runRoot(body, expectedType = expectedType, asExpected = asExpected)(owner)
+    val cpsBodyOfNewBindings = runRoot(body, expectedType = expectedType, asExpected = asExpected)(owner)
+    // a sync body, which refers to the changed bindings, is changed, also when it is not changed by its own transformation: the
+    // inlined term is then built from the new bindings and `body`, not kept as `origin` (#228)
+    val cpsBody =
+      if (funValDefs.changes.nonEmpty && !cpsBodyOfNewBindings.isChanged) then
+        cpsBodyOfNewBindings.syncOrigin match
+          case Some(syncBody) => CpsTree.pure(owner, syncBody, isChanged = true)
+          case None           => cpsBodyOfNewBindings
+      else cpsBodyOfNewBindings
     if (cpsCtx.flags.debugLevel >= 15) then cpsCtx.log(s"runInline, cpsBody=${cpsBody}")
     if (origin.bindings.isEmpty) then cpsBody
     else InlinedCpsTree(owner, origin, funValDefs.newBindings.reverse, cpsBody)

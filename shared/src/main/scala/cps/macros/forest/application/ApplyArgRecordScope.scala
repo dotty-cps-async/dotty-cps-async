@@ -591,7 +591,9 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
 
     def identArg(existsAsync: Boolean): Term =
       optShiftType match
-        case None => term
+        case None =>
+          // not shifted: the argument is sync, it can be changed (a lambda with the result in the monad is unshifted, #228)
+          if (cpsTree.isChanged) then cpsTree.syncOrigin.getOrElse(term) else term
         case Some(shiftType) =>
           // A sync argument is cast to the type, with which it is transformed, before it is put into the monad: it keeps a
           // literal type, required by the parameter, and does not keep singleton types of terms (#177). So is an async argument,
