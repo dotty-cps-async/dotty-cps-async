@@ -646,7 +646,9 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
     * `nested` is the record of the body, which can refer to the bindings. When the argument is evaluated before the call
     * (`usePrepend`), the rest of the computation is in the scope of the bindings (`append`). Otherwise the bindings stay in the
     * call with the argument: `Inlined(call, bindings, <argument of nested>)`, e.g. for a shifted async lambda, which refers to the
-    * proxy of an async lambda (https://github.com/dotty-cps-async/dotty-cps-async/issues/216).
+    * proxy of an async lambda (https://github.com/dotty-cps-async/dotty-cps-async/issues/216). The bindings of `tree` are the ones
+    * before the first async binding of the call: the others are awaited in `nested`, which is then async, so the argument is
+    * evaluated before the call (#229).
     */
   case class ApplyArgInlinedRecord(tree: InlinedCpsTree, nested: ApplyArgRecord) extends ApplyArgRecord {
     def index: Int = nested.index
