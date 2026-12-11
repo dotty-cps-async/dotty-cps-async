@@ -182,7 +182,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
             case e1: ApplyArgPrecalcTermRecord =>
               e.append(s)
             case e1: ApplyArgInlinedRecord =>
-              // append is called only when an argument is async
+              // append is called only when an argument is async (see `ApplyArgInlinedRecord.append`)
               if (e1.usePrepend(true)) then e1.append(s) else s
             case _: ApplyArgLambdaRecord => s
             case _ => // incorrect warning
@@ -659,7 +659,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
     /** The bindings have no effects (the proxy of a lambda, the def proxy of a by-name parameter, a pure path): they can be
       * evaluated after a later async argument.
       */
-    private def bindingsNoOrderDepended: Boolean =
+    private lazy val bindingsNoOrderDepended: Boolean =
       tree.bindings.forall {
         case ValDef(_, _, Some(rhs)) => bareLambda(rhs).isDefined || termIsNoOrderDepended(rhs)
         case _                       => true
@@ -680,7 +680,7 @@ trait ApplyArgRecordScope[F[_], CT, CC <: CpsMonadContext[F]]:
     def shift(): ApplyArgRecord = copy(nested = nested.shift())
     def withRuntimeAwait(runtimeAwait: Term): ApplyArgRecord = copy(nested = nested.withRuntimeAwait(runtimeAwait))
 
-    // is called only when an argument is async (`usePrepend(false)` is false for all records)
+    // is called only when an argument is async: `usePrepend(false)` holds only for an async record
     def append(a: CpsTree): CpsTree =
       val na = if (nested.usePrepend(true)) then nested.append(a) else a
       InlinedCpsTree(tree.owner, tree.origin, tree.bindings, na)
