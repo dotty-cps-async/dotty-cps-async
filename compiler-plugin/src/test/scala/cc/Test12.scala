@@ -53,6 +53,12 @@ class Test12 {
     )
 
   @Test
+  def testCompileAndRunM6(): Unit =
+    DotcInvocations.checkRuns(selection = (".*".r))(
+      TestRun("testdata/set12/m6", "cpstest.Test12m6", "3 13 arg,k10\n")
+    )
+
+  @Test
   def testCompileAndRunM3(): Unit =
     val dotcInvocations = new DotcInvocations()
     val (code, output) =
