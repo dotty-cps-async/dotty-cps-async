@@ -149,9 +149,10 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
           else
             runInlined(inlined, expectedType, asExpected = isByName)(owner) match
               case inlined @ InlinedCpsTree(inlineOwner, origin, binding, cpsNested) =>
+                // the body of `origin`: the term can be moved to `owner`, with new symbols of the bindings (see `runInlined`)
                 val nested = buildCpsTreeApplyArgRecord(
                   paramsDescriptor,
-                  body,
+                  origin.body,
                   cpsNested,
                   acc.copy(records = IndexedSeq.empty),
                   expectedType
