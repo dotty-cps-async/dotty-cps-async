@@ -349,12 +349,24 @@ object DotcInvocations {
     assert(reporter.allErrors.isEmpty, "There should be no errors")
   }
 
-  private def currentJsClasspath: String = {
-    // substitue the jvm cps classes to js cps classes
-    val classpath = DotcInvocations.testClassPath
-    val jsClasspath =
-      classpath.replaceAll("dotty-cps-async/jvm/target/scala-3.3.3/classes", "dotty-cps-async/js/target/scala-3.3.3/classes")
-    jsClasspath
+  private def currentJsClasspath: String =
+    withoutJvmCps(testClassPath)
+
+  /** `classpath` without the JVM dotty-cps-async, if the Scala.js one is there.
+    *
+    * The build puts both on the test classpath (`cps.js % "test->compile"`): as jars named `dotty-cps-async_3-<version>.jar`
+    * and `dotty-cps-async_sjs1_3-<version>.jar`.
+    */
+  def withoutJvmCps(classpath: String): String = {
+    val entries = classpath.split(java.io.File.pathSeparator).toList
+    def isCpsJar(entry: String, platformPrefix: String): Boolean = {
+      val name = new java.io.File(entry).getName
+      name.startsWith(s"dotty-cps-async_${platformPrefix}3-") && name.endsWith(".jar")
+    }
+    if (entries.exists(isCpsJar(_, "sjs1_")))
+      entries.filterNot(isCpsJar(_, "")).mkString(java.io.File.pathSeparator)
+    else
+      classpath
   }
 
 }

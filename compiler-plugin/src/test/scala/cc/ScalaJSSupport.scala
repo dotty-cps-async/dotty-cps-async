@@ -66,10 +66,11 @@ object ScalaJSSupport {
     // So, we need to fork a process and exclude compiler from classpath
     //
     // also we need change dotty-cps-async lib from jvm to js
-    val jsClasspath = classpath.split(File.pathSeparator)
-      .filterNot(_.contains("scala3-compiler_3"))
-      .map(replaceDotcCpsAsyncClasses(_))
-      .mkString(File.pathSeparator)
+    val jsClasspath = DotcInvocations.withoutJvmCps(
+      classpath.split(File.pathSeparator)
+        .filterNot(_.contains("scala3-compiler_3"))
+        .mkString(File.pathSeparator)
+    )
 
     val outputDirPath = Paths.get(outputDir)
     if (!outputDirPath.toFile.exists()) {
@@ -139,11 +140,6 @@ object ScalaJSSupport {
     }
 
 
-  }
-
-  private def replaceDotcCpsAsyncClasses(str: String): String = {
-    // TODO: remove scala version
-    str.replace("dotty-cps-async/jvm/target/scala-3.3.1/classes", "dotty-cps-async/js/target/scala-3.3.1/classes")
   }
 
 }
