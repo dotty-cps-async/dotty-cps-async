@@ -150,12 +150,12 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
                         val bindingRecord = InlinedFunBindingRecord(newSym, cpsRhs, rhs, resType)
                         s.copy(newBindings = newValDef :: s.newBindings, changes = s.changes.updated(vx.symbol, bindingRecord))
                       } else {
-                        // the argument is awaited into the val, before the next bindings (#229)
+                        // the argument is awaited into the val, before the next bindings (#229); the val is built only when
+                        // the body uses it, an unused argument is awaited without a val (`discardValueThen`)
                         // bug in dotty.
                         //  TODO: find what flaga symbol have now and reproduce with minimal example
-                        // val awaitValSym = Symbol.newVal(Symbol.spliceOwner, name+"$await", tpt.tpe,
-                        //                                vx.symbol.flags, Symbol.noSymbol)
-                        // synthetic, as an inline proxy (`newVal` does not accept `InlineProxy`): not reported by `-Wunused`
+                        // val awaitValSym = Symbol.newVal(owner, newName, tpt.tpe, vx.symbol.flags, Symbol.noSymbol)
+                        // synthetic, as an inline proxy (`newVal` does not accept `InlineProxy`)
                         val awaitValSym = Symbol.newVal(owner, newName, tpt.tpe, Flags.Synthetic, Symbol.noSymbol)
                         val bindingRecord = InlinedValBindingRecord(awaitValSym, cpsRhs, vx)
                         s.copy(
@@ -344,7 +344,7 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
     if (nextBindings.nonEmpty && cpsBody.isLambda) then
       // the lambda would be built after the await, as a value in the monad
       throw MacroError(
-        "async lambda, which is the result of an inline call, can't be built after an async argument of the call is awaited",
+        "async lambda, which is the result of an inline call, can't be built after an async argument or receiver of the call is awaited",
         posExprs(origin)
       )
     val cpsBindingsAndBody = nextBindings.foldRight(cpsBody) { (binding, next) =>

@@ -2,9 +2,9 @@
 //> using dep io.github.dotty-cps-async::dotty-cps-async:1.4.1-SNAPSHOT
 //> using options -Wunused:all -Werror
 // see: https://github.com/dotty-cps-async/dotty-cps-async/issues/229
-// An async argument of an inline call is awaited into a val before the next arguments are evaluated. When the inlined body
-// does not use the argument, the val is unused: it is synthetic (as an inline proxy), so -Wunused does not warn
-// ("unused local definition" / "unused explicit parameter").
+// An async argument of an inline call is awaited before the next arguments are evaluated. When the inlined body does not
+// use the argument, it is awaited without a val: its value is passed to a lambda with a given parameter, so -Wunused does
+// not warn ("unused local definition" / "unused explicit parameter").
 
 import cps.*
 import cps.monads.{*, given}
