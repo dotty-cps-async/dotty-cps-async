@@ -25,7 +25,7 @@ copyright = '2020-{}, Ruslan Shevchenko'.format(currentYear)
 author = 'Ruslan Shevchenko'
 
 # The full version, including alpha/beta/rc tags
-release = '1.3.4'
+release = '1.4.1'
 
 
 # -- General configuration ---------------------------------------------------
