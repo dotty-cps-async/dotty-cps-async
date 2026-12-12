@@ -6,7 +6,7 @@ Build:
 sbt compile
 ```
 
-The default Scala version is 3.9.0. The cross-build also retains Scala 3.8.4.
+The default Scala version is 3.9.0. The cross-build also covers Scala 3.8.4 and 3.10.1.
 Library artifacts built with the default version require Scala 3.9 or later
 in consuming projects.
 
