@@ -841,11 +841,12 @@ trait ApplyTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
               shiftedApplyCps(nested, argRecords, argTails, applyTerm, argsSummaryProperties)(owner)
             )
           case ValCpsTree(owner, valDef, rightPart, nested, canBeLambda) =>
+            // `nested` is kept with the owner of the val (see `ValCpsTree.changeOwner`)
             ValCpsTree(
               owner,
               valDef,
               rightPart,
-              shiftedApplyCps(nested, argRecords, argTails, applyTerm, argsSummaryProperties)(owner),
+              shiftedApplyCps(nested, argRecords, argTails, applyTerm, argsSummaryProperties)(valDef.symbol.owner),
               canBeLambda
             )
           case AppendCpsTree(frs, snd) =>
