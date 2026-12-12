@@ -683,23 +683,23 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
       } yield appendValDef(rhs)
 
     override def monadMap(f: Term => Term, ntpe: TypeRepr): CpsTree =
-      ValCpsTree(owner, valDef, rightPart, nested.monadMap(f, ntpe))
+      copy(nested = nested.monadMap(f, ntpe))
 
     override def monadFlatMap(f: Term => Term, ntpe: TypeRepr): CpsTree =
-      ValCpsTree(owner, valDef, rightPart, nested.monadFlatMap(f, ntpe))
+      copy(nested = nested.monadFlatMap(f, ntpe))
 
     def appendFinal(next: CpsTree): CpsTree =
-      ValCpsTree(owner, valDef, rightPart, nested.appendFinal(next))
+      copy(nested = nested.appendFinal(next))
 
     override def otpe: TypeRepr = nested.otpe
 
     override def rtpe: TypeRepr = nested.rtpe
 
     override def castOtpe(ntpe: TypeRepr): CpsTree =
-      ValCpsTree(owner, valDef, rightPart, nested.castOtpe(ntpe))
+      copy(nested = nested.castOtpe(ntpe))
 
     override def applyAwait(newOtpe: TypeRepr): CpsTree =
-      ValCpsTree(owner, valDef, rightPart, nested.applyAwait(newOtpe))
+      copy(nested = nested.applyAwait(newOtpe))
 
     def appendValDef(right: Term): Term =
       val nValDef = ValDef.copy(valDef)(name = valDef.name, tpt = valDef.tpt, rhs = Some(right.changeOwner(valDef.symbol)))
@@ -713,7 +713,8 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
       result
 
     /** The block is built for the owner of the val, and then moved to `owner`, as a block of `nested` in `appendValDef`: the
-      * val of a moved tree keeps its owner (see `changeOwner`).
+      * val of a moved tree keeps its owner (see `changeOwner`). The move gives the val a new symbol: the val is referred to
+      * only in `nested`.
       */
     def appendValDefToNextTerm(valDef: ValDef, next: Term): Term =
       val valOwner = valDef.symbol.owner
@@ -1056,7 +1057,13 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
         case InlinedCpsTree(owner, origin, bindings, nested) =>
           InlinedCpsTree(owner, origin, bindings, SelectTypeApplyCpsTree.create(None, nested, targs, selects, otpe)).transformed
         case ValCpsTree(owner, valDef, rightPart, nested, canBeLambda) =>
-          ValCpsTree(owner, valDef, rightPart, SelectTypeApplyCpsTree.create(None, nested, targs, selects, otpe)).transformed
+          ValCpsTree(
+            owner,
+            valDef,
+            rightPart,
+            SelectTypeApplyCpsTree.create(None, nested, targs, selects, otpe),
+            canBeLambda
+          ).transformed
         case AsyncLambdaCpsTree(owner, orig, params, body, nOtpe) =>
           throw MacroError(s"AsyncLambda can't be transformed", posExprs(Seq() ++ optOrigin ++ Some(orig)*))
         case CallChainSubstCpsTree(owner, nestOrigin, shifted, nOtpe) =>
