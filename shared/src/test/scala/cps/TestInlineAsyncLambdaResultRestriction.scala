@@ -23,7 +23,13 @@ object TestInlineAsyncLambdaResultRestriction {
 
   transparent inline def applyTo(x: Int, g: Int => Int): Int = g(x)
 
+  class Obj(k: Int) {
+    transparent inline def mkA(g: Int => Int): Int => Int = x => g(x) + k
+  }
+
   def f(a: Int, b: Int): Future[Int] = Future.successful(a + b)
+
+  def getObj(k: Int): Future[Obj] = Future.successful(Obj(k))
 
   inline def usesCompilerPlugin: Boolean =
     scala.compiletime.summonFrom {
@@ -96,7 +102,7 @@ class TestInlineAsyncLambdaResultRestriction {
         List(1, 2).map(mkA(await(f(1, 0)), y => y + await(f(y, 1))))
       }
     """)
-    checkErrors(errors, "built after an async argument of the call is awaited")
+    checkErrors(errors, "built after an async argument or receiver of the call is awaited")
   }
 
   @Test def testAfterAsyncArgumentPassedToInlineMethod(): Unit = {
@@ -105,7 +111,16 @@ class TestInlineAsyncLambdaResultRestriction {
         applyTo(1, mkA(await(f(1, 0)), y => y + await(f(y, 1))))
       }
     """)
-    checkErrors(errors, "built after an async argument of the call is awaited")
+    checkErrors(errors, "built after an async argument or receiver of the call is awaited")
+  }
+
+  @Test def testAfterAsyncReceiver(): Unit = {
+    val errors = scala.compiletime.testing.typeCheckErrors("""
+      async[Future] {
+        List(1, 2).map(await(getObj(1)).mkA(y => y + await(f(y, 1))))
+      }
+    """)
+    checkErrors(errors, "built after an async argument or receiver of the call is awaited")
   }
 
 }
