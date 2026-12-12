@@ -264,11 +264,16 @@ trait ApplyArgBuilderScope[F[_], CT, CC <: CpsMonadContext[F]] {
         val ident = Ref(symbol)
         if (cpsCtx.flags.debugLevel > 15)
           cpsCtx.log(s"buildApplyArg: Precacl, t=$t\n, termCpsTree=${termCpsTree}\n, i=${acc.posIndex}")
+        // an unchanged sync argument already has a subtype of `widenType` (its singleton type, `veryWiden` of its type): it is not
+        // cast, a cast would mark the call as changed. An inline call with such a call in a binding (`new InferAsyncArg(m)` of an
+        // inner `async`, with `m` a lazy val) would get a new binding, while the types in its body refer to the old one (#244).
+        val argCpsTree =
+          if (!termCpsTree.isAsync && !termCpsTree.isChanged) then termCpsTree else termCpsTree.castOtpe(widenType)
         acc.advance(
           ApplyArgPrecalcTermRecord(
             t,
             acc.posIndex,
-            termCpsTree.castOtpe(widenType),
+            argCpsTree,
             valDef,
             ident,
             paramsDescriptor.isCpsDirect(acc.paramIndex)
