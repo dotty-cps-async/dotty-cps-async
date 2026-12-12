@@ -1,5 +1,5 @@
 val dottyVersion = "3.9.0"
-val supportedScalaVersions = Seq(dottyVersion, "3.8.4")
+val supportedScalaVersions = Seq(dottyVersion, "3.8.4", "3.10.1")
 
 import scala.scalanative.build._
 
@@ -95,7 +95,9 @@ lazy val cpsLoomAddOn = project
   .settings(
     name := "dotty-cps-async-loom",
     scalacOptions ++= Seq("-Xtarget:21", "-explain" /*, "-color:never"*/ ),
-    libraryDependencies += "com.github.sbt" % "junit-interface" % "0.13.3" % "test"
+    libraryDependencies += "com.github.sbt" % "junit-interface" % "0.13.3" % "test",
+    crossScalaVersions := supportedScalaVersions,
+    publish / skip := (scalaVersion.value != dottyVersion)
   )
 
 lazy val cpsLoomTest = project
@@ -116,7 +118,8 @@ lazy val cpsLoomTest = project
       baseDirectory.value / ".." / "shared" / "src" / "test" / "scala"
     ),
     libraryDependencies += "com.github.sbt" % "junit-interface" % "0.13.3" % "test",
-    Test / fork := true
+    Test / fork := true,
+    crossScalaVersions := supportedScalaVersions
     // for macos
     // Test/javaHome := Some(file("/Library/Java/JavaVirtualMachines/jdk-19.jdk/Contents/Home/")),
     // for linux:
@@ -225,7 +228,9 @@ lazy val logic = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   .disablePlugins(SitePreviewPlugin)
   .settings(
     name := "dotty-cps-async-logic",
-    libraryDependencies += "com.github.sbt" % "junit-interface" % "0.13.3" % "test"
+    libraryDependencies += "com.github.sbt" % "junit-interface" % "0.13.3" % "test",
+    crossScalaVersions := supportedScalaVersions,
+    publish / skip := (scalaVersion.value != dottyVersion)
   )
   .jsSettings(
     scalaJSUseMainModuleInitializer := true,
