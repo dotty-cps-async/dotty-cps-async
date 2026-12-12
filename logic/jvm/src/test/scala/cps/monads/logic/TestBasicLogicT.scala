@@ -57,7 +57,7 @@ class TestBasicLogicT {
         val y = fibs()
         val z = x parOr y
         val zList = z.toAsyncList
-        val fFirstN = zList.take(N)
+        val fFirstN = zList.take[List](N)
         val firstN = Await.result(fFirstN, 1.second)
         assert(firstN.size == N)
         //  it shoudl be or prime or fib.  Checking for both (prime and fib) is sporadically failed
@@ -73,7 +73,7 @@ class TestBasicLogicT {
     val y = LogicStreamT.mpure[Future,Int](8)
     val z = x parOr y
     val zList = z.toAsyncList
-    val fFirstN = zList.take(N)
+    val fFirstN = zList.take[List](N)
     val firstN = Await.result(fFirstN, 1.second)
     //println(s"firstN = ${firstN.toSeq}")
     assert(firstN.size == N)
