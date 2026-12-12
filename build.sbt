@@ -66,7 +66,7 @@ lazy val cps = crossProject(JSPlatform, JVMPlatform, NativePlatform)
       "-source-links:shared=github://rssh/dotty-cps-async/master#shared",
       "-source-links:js=github://rssh/dotty-cps-async/master#js"
     ),
-    libraryDependencies += "org.scala-js" % "scalajs-junit-test-runtime_2.13" % "1.22.0" % Test,
+    libraryDependencies += "org.scala-js" % "scalajs-junit-test-runtime_2.13" % "1.23.0" % Test,
     crossScalaVersions := supportedScalaVersions,
     publish / skip := (scalaVersion.value != dottyVersion),
     mimaFailOnNoPrevious := false
@@ -139,8 +139,8 @@ lazy val compilerPlugin = project
     libraryDependencies ++= Seq(
       "org.scala-lang" %% "scala3-compiler" % scalaVersion.value % "provided",
       "com.github.sbt" % "junit-interface" % "0.13.3" % "test",
-      ("org.scala-js" %% "scalajs-linker" % "1.22.0").cross(CrossVersion.for3Use2_13) % "test",
-      ("org.scala-js" %% "scalajs-env-nodejs" % "1.6.0").cross(CrossVersion.for3Use2_13) % "test"
+      ("org.scala-js" %% "scalajs-linker" % "1.23.0").cross(CrossVersion.for3Use2_13) % "test",
+      ("org.scala-js" %% "scalajs-env-nodejs" % "1.7.0").cross(CrossVersion.for3Use2_13) % "test"
     ),
     crossVersion := CrossVersion.full,
     crossScalaVersions := supportedScalaVersions,
@@ -202,7 +202,7 @@ lazy val compilerPluginTests = crossProject(JSPlatform, JVMPlatform, NativePlatf
   )
   .jsSettings(
     scalaJSUseMainModuleInitializer := true,
-    libraryDependencies += "org.scala-js" % "scalajs-junit-test-runtime_2.13" % "1.22.0" % Test,
+    libraryDependencies += "org.scala-js" % "scalajs-junit-test-runtime_2.13" % "1.23.0" % Test,
     mimaFailOnNoPrevious := false,
     Test / unmanagedSourceDirectories ++= Seq(
       baseDirectory.value / ".." / ".." / "js" / "src" / "test" / "scala"
@@ -229,7 +229,7 @@ lazy val logic = crossProject(JSPlatform, JVMPlatform, NativePlatform)
   )
   .jsSettings(
     scalaJSUseMainModuleInitializer := true,
-    libraryDependencies += "org.scala-js" % "scalajs-junit-test-runtime_2.13" % "1.22.0" % Test
+    libraryDependencies += "org.scala-js" % "scalajs-junit-test-runtime_2.13" % "1.23.0" % Test
   )
   .nativeSettings(
     libraryDependencies += "org.scala-native" %% "junit-runtime" % nativeVersion % Test,
