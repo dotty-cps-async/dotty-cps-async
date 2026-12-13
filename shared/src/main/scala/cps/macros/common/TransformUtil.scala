@@ -191,6 +191,43 @@ object TransformUtil:
     }
     replacer.transformTerm(body)(owner)
 
+  /** The symbols from `syms`, which the types of the trees in `term` refer to (as `x` in the type `x.ctx.T`), also without an
+    * identifier of them in `term`.
+    */
+  def symsReferredInTypes(using
+      Quotes
+  )(term: quotes.reflect.Term, syms: Set[quotes.reflect.Symbol]): Set[quotes.reflect.Symbol] =
+    import quotes.reflect._
+    def inType(acc: Set[Symbol], tp: TypeRepr): Set[Symbol] =
+      tp match
+        case tr: TermRef =>
+          val sym = tr.termSymbol
+          inType(if (syms.contains(sym)) then acc + sym else acc, tr.qualifier)
+        case tr: TypeRef                        => inType(acc, tr.qualifier)
+        case AppliedType(tycon, args)           => args.foldLeft(inType(acc, tycon))(inType)
+        case AndType(left, right)               => inType(inType(acc, left), right)
+        case OrType(left, right)                => inType(inType(acc, left), right)
+        case AnnotatedType(underlying, _)       => inType(acc, underlying)
+        case Refinement(parent, _, info)        => inType(inType(acc, parent), info)
+        case TypeBounds(low, high)              => inType(inType(acc, low), high)
+        case ByNameType(underlying)             => inType(acc, underlying)
+        case MethodType(_, paramTypes, resType) => inType(paramTypes.foldLeft(acc)(inType), resType)
+        case PolyType(_, bounds, resType)       => inType(bounds.foldLeft(acc)(inType), resType)
+        case TypeLambda(_, bounds, resType)     => inType(bounds.foldLeft(acc)(inType), resType)
+        case MatchType(bound, scrutinee, cases) => cases.foldLeft(inType(inType(acc, bound), scrutinee))(inType)
+        case MatchCase(pattern, rhs)            => inType(inType(acc, pattern), rhs)
+        case rt: RecursiveType                  => inType(acc, rt.underlying)
+        case _                                  => acc
+    val search = new TreeAccumulator[Set[Symbol]] {
+      def foldTree(acc: Set[Symbol], tree: Tree)(owner: Symbol): Set[Symbol] =
+        val withType = tree match
+          case t: Term     => inType(acc, t.tpe)
+          case t: TypeTree => inType(acc, t.tpe)
+          case _           => acc
+        foldOverTree(withType, tree)(owner)
+    }
+    search.foldTree(Set.empty, term)(Symbol.spliceOwner)
+
   /** `sym` is `owner` or is (transitively) owned by `owner`. */
   private def isInside(using Quotes)(sym: quotes.reflect.Symbol, owner: quotes.reflect.Symbol): Boolean =
     import quotes.reflect._

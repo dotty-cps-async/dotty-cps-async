@@ -310,10 +310,23 @@ trait InlinedTreeTransform[F[_], CT, CC <: CpsMonadContext[F]]:
               case _ =>
                 super.transformTerm(term)(owner)
         }
-        transformer.transformTerm(origin.body)(owner)
+        val newRefsBody = transformer.transformTerm(origin.body)(owner)
+        // the transformer replaces the references to the binding of a changed value, but types in the body can refer to it
+        // too: `val t: Runner_this.ctx.T` from the body of an inline method of `class Runner(val ctx: Ctx)` called on
+        // `new Runner(await(...))`, which is awaited into a new val (#246). They are substituted with `changeSymsInTerm`, which
+        // gives new symbols to the local definitions with such types.
+        val valSubst: Map[Symbol, Tree] = funValDefs.changes.collect {
+          case (oldSym, InlinedValBindingRecord(newSym, _, _)) => oldSym -> Ref(newSym)
+        }
+        if (valSubst.isEmpty) then newRefsBody else TransformUtil.changeSymsInTerm(valSubst, newRefsBody, owner)
       } else {
         origin.body
       }
+    // the val of an awaited binding, which the body refers to only in types (`val o: Option[Runner_this.ctx.T] = None`), is
+    // defined too (#246)
+    val awaitValsNotReferred = funValDefs.awaitedRhs.keySet.diff(usedAwaitVals)
+    if (awaitValsNotReferred.nonEmpty) then
+      usedAwaitVals = usedAwaitVals ++ TransformUtil.symsReferredInTypes(body, awaitValsNotReferred)
 
     if (cpsCtx.flags.debugLevel >= 15) then
       try cpsCtx.log(s"runInline, body=${body.show}")
