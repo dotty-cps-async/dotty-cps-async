@@ -10,7 +10,21 @@ ThisBuild / publishTo := localStaging.value
 val sharedSettings = Seq(
   organization := "io.github.dotty-cps-async",
   scalaVersion := dottyVersion,
-  name := "dotty-cps-async"
+  name := "dotty-cps-async",
+  // Fail when the class tree contains a copy of itself (cps/cps/plugin/X.class next to cps/plugin/X.class):
+  // a symlink loop in a classes directory, archived by the sbt 2 cache, shipped such a jar in 1.4.1
+  // (dotty-cps-async-compiler-plugin_3.9.0). `clean` does not drop it: remove the entries from ~/Library/Caches/sbt/v2.
+  Compile / packageBin / mappings := {
+    val entries = (Compile / packageBin / mappings).value
+    val paths = entries.map(_._2).toSet
+    val nested = paths.filter { p =>
+      val segments = p.split('/')
+      p.endsWith(".class") && (1 until segments.length - 1).exists(i => paths(segments.drop(i).mkString("/")))
+    }
+    if (nested.nonEmpty)
+      sys.error(s"${name.value}: ${nested.size} classes are nested copies of the class tree, e.g. ${nested.min}")
+    entries
+  }
 )
 
 lazy val root = project
