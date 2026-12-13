@@ -4,13 +4,15 @@ Dependency
 Sbt Example
 -----------
 
-The current release is 1.4.1.  See `changelogs/changelog-1.4.1.md`_ for details.
+The current release is 1.4.2.  See `changelogs/changelog-1.4.2.md`_ for details.
+
+**Note**: 1.4.2 is not on Maven Central yet: add the repository on GitHub Pages to the resolvers, see `Repository on GitHub Pages`_.
 
 Sbt dependency:
 
  .. code-block:: scala
 
-   libraryDependencies += "io.github.dotty-cps-async" %% "dotty-cps-async" % "1.4.1"
+   libraryDependencies += "io.github.dotty-cps-async" %% "dotty-cps-async" % "1.4.2"
 
 
 
@@ -18,12 +20,46 @@ JavaScript and Native targets are also supported.
 
  .. code-block:: scala
 
-   libraryDependencies += "io.github.dotty-cps-async" %%% "dotty-cps-async" % "1.4.1"
+   libraryDependencies += "io.github.dotty-cps-async" %%% "dotty-cps-async" % "1.4.2"
 
 
 **Note**: :red:`%%%` automatically determines whether we are in a Scala/JVM or a Scala.js or a Scala.Native project (see |Scala.js Cross-Building|_).
 
 Since 1.4.0 the library is compiled with Scala 3.9.0, so it can be used in projects with Scala 3.9.0 or later.
+
+
+Repository on GitHub Pages
+--------------------------
+
+Because of the monthly publishing limit of Maven Central, 1.4.2 is published first to a Maven repository on GitHub Pages,
+https://dotty-cps-async.github.io/maven-repo/, and to Maven Central later. The artifacts are the same, signed with the same key.
+Until 1.4.2 is on Maven Central, add this repository to the resolvers of your build.
+
+sbt:
+
+ .. code-block:: scala
+
+   resolvers += "dotty-cps-async" at "https://dotty-cps-async.github.io/maven-repo/"
+
+scala-cli:
+
+ .. code-block:: scala
+
+   //> using repository https://dotty-cps-async.github.io/maven-repo/
+   //> using dep io.github.dotty-cps-async::dotty-cps-async:1.4.2
+
+mill:
+
+ .. code-block:: scala
+
+   import coursier.maven.MavenRepository
+
+   def repositoriesTask = T.task {
+     super.repositoriesTask() ++ Seq(MavenRepository("https://dotty-cps-async.github.io/maven-repo/"))
+   }
+
+The repository has all the modules of the release: the library for JVM, Scala.js and Scala Native, the compiler plugin,
+``dotty-cps-async-logic`` and ``dotty-cps-async-loom``.
 
 
 
@@ -38,7 +74,7 @@ for sbt:
 
   autoCompilerPlugins := true
   addCompilerPlugin(
-   ("io.github.dotty-cps-async" %% "dotty-cps-async-compiler-plugin" % "1.4.1")
+   ("io.github.dotty-cps-async" %% "dotty-cps-async-compiler-plugin" % "1.4.2")
           .cross(CrossVersion.full)
   )
 
@@ -47,7 +83,7 @@ for mill:
  .. code-block:: scala
 
   def scalacPluginIvyDeps = Agg(
-        ivy"io.github.dotty-cps-async:::dotty-cps-async-compiler-plugin:1.4.1")
+        ivy"io.github.dotty-cps-async:::dotty-cps-async-compiler-plugin:1.4.2")
 
 Loom support on JVM
 -------------------
@@ -57,7 +93,7 @@ To enable one, add `dotty-cps-async-loom` module to the dependencies:
 
  .. code-block:: scala
 
-   libraryDependencies += "io.github.dotty-cps-async" %% "dotty-cps-async-loom" % "1.4.1"
+   libraryDependencies += "io.github.dotty-cps-async" %% "dotty-cps-async-loom" % "1.4.2"
 
 
 Licensing and commercial support
@@ -146,7 +182,7 @@ This minimal example is for |Future|_ monad and depends on library |dotty-cps-as
  .. code-block:: scala
 
   // https://mvnrepository.com/artifact/com.github.rssh/dotty-cps-async
-  libraryDependencies += "io.github.dotty-cps-async" %% "dotty-cps-async" % "1.4.1"
+  libraryDependencies += "io.github.dotty-cps-async" %% "dotty-cps-async" % "1.4.2"
 
 From '0.9.22' we can use `await` as extension method:
 
@@ -429,4 +465,4 @@ Yet one pair of names 'lift/unlift', used for example in the |monadless|_ librar
 .. |ZIO| replace:: **ZIO**
 .. _ZIO: https://zio.dev/
 
-.. _changelogs/changelog-1.4.1.md: changelogs/changelog-1.4.1.md
+.. _changelogs/changelog-1.4.2.md: changelogs/changelog-1.4.2.md
