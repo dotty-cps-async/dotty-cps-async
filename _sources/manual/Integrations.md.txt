@@ -1,0 +1,108 @@
+# Integrations
+
+[**dotty-cps-async**](https://github.com/rssh/dotty-cps-async#dotty-cps-async) itself provides type classes for monads, available without external dependencies: this is [`FutureAsyncMonad`](https://https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/monads/FutureAsyncMonad.scala), JVM-only Java [`CompletableFuture`](https://github.com/rssh/dotty-cps-async/blob/master/jvm/src/main/scala/cps/monads/CompletableFutureCpsMonad.scala) and JS-only [`js.Promise`](https://github.com/rssh/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/PromiseCpsAwaitable.scala) and [`JSFuture`](https://github.com/rssh/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/jsfuture/JSFuture.scala).
+
+Third-party effect stacks are provided in external modules.
+
+## io.github.dotty-cps-async/cps-async-connect
+
+GitHub project: https://github.com/rssh/cps-async-connect
+
+### Cats Effect
+
+Add dependency [`cps-async-connect-cats-effect`](https://github.com/rssh/cps-async-connect#cats-effect) to your `build.sbt` to integrate [**Cats Effect**](https://typelevel.org/cats-effect/):
+
+```scala
+libraryDependencies += "org.typelevel" %% "cats-effect" % catsEffectVersion
+libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-cats-effect" % cpsAsyncConnectVersion
+```
+
+For loom-based invocation of HO arguments on JDK-21+ also add `cps-async-connect-cats-effect-loom` artifact.
+
+```scala
+libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-cats-effect-loom" % cpsAsyncConnectVersion
+```
+
+[**Cats Effect**](https://typelevel.org/cats-effect/) GitHub : [`typelevel/cats-effect`](https://github.com/typelevel/cats-effect), Maven : [`org.typelevel»cats-effect`](https://mvnrepository.com/artifact/org.typelevel/cats-effect).
+
+**Note**: Typelevel's project [`cats-effect-cps`](https://github.com/typelevel/cats-effect-cps) also provides async/await syntax support for [**Cats Effect**](https://typelevel.org/cats-effect/).
+
+### Monix
+
+Add dependency [`cps-async-connect-monix`](https://github.com/rssh/cps-async-connect#monix) to your `build.sbt` to integrate [**Monix**](https://monix.io/):
+
+```scala
+libraryDependencies += "io.monix" %% "monix" % "3.4.1"
+libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-monix" % cpsAsyncConnectVersion
+```
+
+[**Monix**](https://monix.io/) GitHub : [`monix/monix`](https://github.com/monix/monix), Maven : [`io.monix`](https://mvnrepository.com/artifact/io.monix).
+
+### Scalaz IO
+
+Add dependency [`cps-async-connect-scalaz`](https://github.com/rssh/cps-async-connect#scalaz-io) to your `build.sbt` to integrate [**Scalaz IO**](https://scalaz.github.io/):
+
+```scala
+libraryDependencies += "org.scalaz" %% "scalaz-core" % "7.4.0-M12"
+libraryDependencies += "org.scalaz" %% "scalaz-effect" % "7.4.0-M12"
+libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-scalaz" % cpsAsyncConnectVersion
+```
+
+[**Scalaz IO**](https://scalaz.github.io/) GitHub : [`scalaz/scalaz`](https://github.com/scalaz/scalaz), Maven : [`org.scalaz`](https://mvnrepository.com/artifact/org.scalaz).
+
+### ZIO and ZIO Streams
+
+Add dependency [`cps-async-connect-zio`](https://github.com/rssh/cps-async-connect#zio) to your `build.sbt` to integrate [**ZIO**](https://zio.dev/):
+
+For 1.0.x series:
+
+```scala
+libraryDependencies += "dev.zio" %% "zio" % zio1Version
+libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-zio" % cpsAsyncConnectVersion
+```
+
+For 2.0.x series:
+
+```scala
+libraryDependencies += "dev.zio" %% "zio" % zio2Version
+libraryDependencies += "io.github.dotty-cps-async" %% "cps-async-connect-zio2" % cpsAsyncConnectVersion
+```
+
+[**ZIO**](https://zio.dev/) GitHub: [`zio/zio`](https://github.com/zio/zio), Maven : [`dev.zio`](https://mvnrepository.com/artifact/dev.zio).
+
+### Akka Stream
+
+Add dependency [`cps-async-connect-akka-stream`](https://github.com/rssh/cps-async-connect#akka-streams) to your `build.sbt` to integrate Lightbend's [**Akka Stream**](https://doc.akka.io/docs/akka/current/stream/):
+
+```scala
+libraryDependencies += "com.typesafe.akka" %% "akka-stream" % akkaVersion
+libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-akka-stream" % cpsAsyncConnectVersion
+```
+
+[**Akka Stream**](https://doc.akka.io/docs/akka/current/stream/) GitHub : [`akka/akka`](https://github.com/akka/akka), Maven : [`com.typesafe.akka»akka-stream`](https://mvnrepository.com/artifact/com.typesafe.akka/akka-stream).
+
+### FS2 Stream
+
+Add dependency [`cps-async-connect-fs2`](https://github.com/rssh/cps-async-connect#fs2-streams) to your `build.sbt` to integrate Typelevel's [**FS2**](https://fs2.io/):
+
+```scala
+libraryDependencies += "co.fs2" %% "fs2-core" % fs2Version
+libraryDependencies += "co.fs2" %% "fs2-io" % fs2Version
+libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-fs2" % cpsAsyncConnectVersion
+```
+
+[**FS2**](https://fs2.io/) GitHub : [`typelevel/fs2`](https://github.com/typelevel/fs2), Maven : [`co.fs2`](https://mvnrepository.com/artifact/co.fs2).
+
+### Probability Monad
+
+Add dependency [`cps-async-connect-probability-monad`](https://github.com/rssh/cps-async-connect#probability-monad) to your `build.sbt`.
+
+## typelevel/cats-effect-cps
+
+GitHub project: https://github.com/typelevel/cats-effect-cps
+
+[`cats-effect-cps`](https://github.com/typelevel/cats-effect-cps) is an experimental library to support uniform async/await syntax for [**Cats Effect**](https://typelevel.org/cats-effect/) in Scala 2 and Scala 3, integrated with the [**Typelevel ecosystem**](https://typelevel.org/cats/typelevelEcosystem.html).
+
+## Call for additions:
+
+If you have implemented [`CpsMonad`](https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/CpsMonad.scala#L20) support for some effect stack and want to mention it here - please, send a [pull request](https://github.com/rssh/dotty-cps-async/pulls) about this.

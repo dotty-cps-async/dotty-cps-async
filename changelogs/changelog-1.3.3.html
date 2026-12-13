@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
+
+    <title>Changelog &#8212; dotty-cps-async 1.4.2 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/nature.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/css/s4defs-roles.css" />
+    <script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js"></script>
+    <script src="../_static/jquery.js"></script>
+    <script src="../_static/underscore.js"></script>
+    <script src="../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="../_static/doctools.js"></script>
+    <script src="../_static/sphinx_highlight.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="nav-item nav-item-0"><a href="../index.html">dotty-cps-async 1.4.2 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Changelog</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="changelog">
+<h1>Changelog<a class="headerlink" href="#changelog" title="Permalink to this heading">¶</a></h1>
+<section id="id1">
+<h2>1.3.3 (2026-05-16)<a class="headerlink" href="#id1" title="Permalink to this heading">¶</a></h2>
+<section id="features">
+<h3>Features<a class="headerlink" href="#features" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Add <code class="docutils literal notranslate"><span class="pre">Breaks</span></code> support to the compiler plugin (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/97e8e162">97e8e16</a>)</p></li>
+<li><p>Route <code class="docutils literal notranslate"><span class="pre">Breaks.break()</span></code> through <code class="docutils literal notranslate"><span class="pre">BreaksAsyncShift</span></code> end-to-end (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/4532d27d">4532d27</a>)</p></li>
+<li><p>Match <code class="docutils literal notranslate"><span class="pre">Breaks</span></code> dispatch by qualifier type, not by qualifier symbol (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/dd48f806">dd48f80</a>)</p></li>
+</ul>
+</section>
+<section id="bug-fixes">
+<h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Fix <code class="docutils literal notranslate"><span class="pre">ArrayOpsAsyncShift.dropWhile</span></code> returning head instead of empty when all match (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/b2fd1976">b2fd197</a>)</p></li>
+<li><p>Fix <code class="docutils literal notranslate"><span class="pre">EitherAsyncShift.forall</span></code> returning false for <code class="docutils literal notranslate"><span class="pre">Left</span></code> (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/5cbdf7c3">5cbdf7c</a>)</p></li>
+<li><p>Fix <code class="docutils literal notranslate"><span class="pre">TryAsyncShift.recover</span></code>/<code class="docutils literal notranslate"><span class="pre">recoverWith</span></code> <code class="docutils literal notranslate"><span class="pre">MatchError</span></code> on unhandled exceptions (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/83a331ab">83a331a</a>)</p></li>
+<li><p>Fix <code class="docutils literal notranslate"><span class="pre">UsingAsyncShift.apply</span></code> leaking the resource on the failure path (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/88e0e333">88e0e33</a>)</p></li>
+<li><p>Fix <code class="docutils literal notranslate"><span class="pre">IndexedSeqAsyncShift.indexWhere</span></code> ignoring the <code class="docutils literal notranslate"><span class="pre">from</span></code> parameter (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/cb47d0b1">cb47d0b</a>)</p></li>
+<li><p>Fix <code class="docutils literal notranslate"><span class="pre">BreaksAsyncShift.breakable</span></code> discarding the body computation (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/b81e1fab">b81e1fa</a>)</p></li>
+<li><p>Fix <code class="docutils literal notranslate"><span class="pre">ArrayOpsAsyncShift.lastIndexWhere</span></code> not clamping <code class="docutils literal notranslate"><span class="pre">end</span></code> (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/df9b25d0">df9b25d</a>)</p></li>
+<li><p>Catch synchronous throws in JS <code class="docutils literal notranslate"><span class="pre">ComputationBound.flatMapTry</span></code> (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/fbe7cc3c">fbe7cc3</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">recoverWith</span></code>: use <code class="docutils literal notranslate"><span class="pre">applyOrElse</span></code> to avoid double pattern match (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/51cc54d9">51cc54d</a>)</p></li>
+<li><p>Fix typo in <code class="docutils literal notranslate"><span class="pre">dropWhile</span></code> empty-array assertion message (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/95545fbd">95545fb</a>)</p></li>
+<li><p>Fix <code class="docutils literal notranslate"><span class="pre">PoorManEffect</span></code> test Runner deadlock when carrier exits between awaits (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/9ce23c26">9ce23c2</a>)</p></li>
+</ul>
+</section>
+<section id="build">
+<h3>Build<a class="headerlink" href="#build" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Update sbt to 1.12.11 (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/8acc4901">8acc490</a>)</p></li>
+<li><p>Update sbt-scala-native to 0.5.11 (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/c6992097">c699209</a>)</p></li>
+</ul>
+</section>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+  <div>
+    <h3><a href="../index.html">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">Changelog</a><ul>
+<li><a class="reference internal" href="#id1">1.3.3 (2026-05-16)</a><ul>
+<li><a class="reference internal" href="#features">Features</a></li>
+<li><a class="reference internal" href="#bug-fixes">Bug Fixes</a></li>
+<li><a class="reference internal" href="#build">Build</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/changelogs/changelog-1.3.3.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="nav-item nav-item-0"><a href="../index.html">dotty-cps-async 1.4.2 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Changelog</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2020-2026, Ruslan Shevchenko.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.2.3.
+    </div>
+  </body>
+</html>

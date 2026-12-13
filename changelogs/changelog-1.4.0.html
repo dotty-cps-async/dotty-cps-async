@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
+
+    <title>Changelog &#8212; dotty-cps-async 1.4.2 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/nature.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/css/s4defs-roles.css" />
+    <script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js"></script>
+    <script src="../_static/jquery.js"></script>
+    <script src="../_static/underscore.js"></script>
+    <script src="../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="../_static/doctools.js"></script>
+    <script src="../_static/sphinx_highlight.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="nav-item nav-item-0"><a href="../index.html">dotty-cps-async 1.4.2 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Changelog</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="changelog">
+<h1>Changelog<a class="headerlink" href="#changelog" title="Permalink to this heading">¶</a></h1>
+<section id="id1">
+<h2>1.4.0 (2026-09-27)<a class="headerlink" href="#id1" title="Permalink to this heading">¶</a></h2>
+<section id="features">
+<h3>Features<a class="headerlink" href="#features" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Add <code class="docutils literal notranslate"><span class="pre">MacroReflectScope</span></code> with <code class="docutils literal notranslate"><span class="pre">PatternAwareTreeMap</span></code> instead of <code class="docutils literal notranslate"><span class="pre">PatternMaps</span></code> wrapper (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/d098160d">d098160</a>)</p></li>
+<li><p>Implement <code class="docutils literal notranslate"><span class="pre">PatternMaps#PatternTreeMap</span></code> instead of <code class="docutils literal notranslate"><span class="pre">TransformUtil.transformCaseDef/transformPattern</span></code> helpers (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/a8f11691">a8f1169</a>)</p></li>
+</ul>
+</section>
+<section id="bug-fixes">
+<h3>Bug Fixes<a class="headerlink" href="#bug-fixes" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Parse patterns top-down in macro TreeMaps: fix named patterns, <code class="docutils literal notranslate"><span class="pre">NonFatal</span></code> substitution under <code class="docutils literal notranslate"><span class="pre">Bind</span></code> (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/dc2d5638">dc2d563</a>)</p></li>
+<li><p>Keep <code class="docutils literal notranslate"><span class="pre">&#64;RuntimeChecked</span></code>/<code class="docutils literal notranslate"><span class="pre">&#64;unchecked</span></code> on async match selector, fix plugin inlined binding with sync body (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/6bf3e076">6bf3e07</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ComputationBound</span></code>: don’t restart on wait quant, fix busy wait (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/97c52272">97c5227</a>)</p></li>
+</ul>
+</section>
+<section id="build">
+<h3>Build<a class="headerlink" href="#build" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Update Scala to 3.9.0, cross-versions to 3.9.0/3.8.4 (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/5d2b3a67">5d2b3a6</a>)</p></li>
+<li><p>Call <code class="docutils literal notranslate"><span class="pre">MethodTypeKind</span></code> API directly instead of reflection (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/698a66a6">698a66a</a>)</p></li>
+<li><p>Update sbt to 2.0.9 (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/f5cf0c5d">f5cf0c5</a>)</p></li>
+<li><p>Move Sphinx generation to <code class="docutils literal notranslate"><span class="pre">project/SphinxPlugin.scala</span></code> (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/f0c1608a">f0c1608</a>)</p></li>
+<li><p>Run compiler-plugin tests after fixture-only changes (<a class="reference external" href="https://github.com/rssh/dotty-cps-async/commit/96a784ee">96a784e</a>)</p></li>
+</ul>
+</section>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+  <div>
+    <h3><a href="../index.html">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">Changelog</a><ul>
+<li><a class="reference internal" href="#id1">1.4.0 (2026-09-27)</a><ul>
+<li><a class="reference internal" href="#features">Features</a></li>
+<li><a class="reference internal" href="#bug-fixes">Bug Fixes</a></li>
+<li><a class="reference internal" href="#build">Build</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/changelogs/changelog-1.4.0.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="nav-item nav-item-0"><a href="../index.html">dotty-cps-async 1.4.2 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Changelog</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2020-2026, Ruslan Shevchenko.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.2.3.
+    </div>
+  </body>
+</html>

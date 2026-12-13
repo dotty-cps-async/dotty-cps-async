@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
+
+    <title>Changelog &#8212; dotty-cps-async 1.4.2 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/nature.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/css/s4defs-roles.css" />
+    <script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js"></script>
+    <script src="../_static/jquery.js"></script>
+    <script src="../_static/underscore.js"></script>
+    <script src="../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="../_static/doctools.js"></script>
+    <script src="../_static/sphinx_highlight.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="nav-item nav-item-0"><a href="../index.html">dotty-cps-async 1.4.2 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Changelog</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="changelog">
+<h1>Changelog<a class="headerlink" href="#changelog" title="Permalink to this heading">¶</a></h1>
+<section id="id1">
+<h2>1.4.1 (2026-12-12)<a class="headerlink" href="#id1" title="Permalink to this heading">¶</a></h2>
+<section id="bug-fixes-macro-async">
+<h3>Bug Fixes: macro (<code class="docutils literal notranslate"><span class="pre">async</span></code>)<a class="headerlink" href="#bug-fixes-macro-async" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Literal and singleton types required by the expected type are kept instead of widened: vals, match results, lambda bodies, by-name and varargs arguments (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/176">#176</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/180">#180</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/186">#186</a>)</p></li>
+<li><p>An async lambda body or by-name argument whose type is narrower than the expected result compiles with an invariant or abstract <code class="docutils literal notranslate"><span class="pre">F</span></code> (<code class="docutils literal notranslate"><span class="pre">F[Circle</span> <span class="pre">|</span> <span class="pre">Square]</span></code> where <code class="docutils literal notranslate"><span class="pre">F[Shape]</span></code> is expected) (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/190">#190</a>)</p></li>
+<li><p>Evaluation order: a non-stable qualifier of a method call or an assignment, and a sync argument which is not a pure path, are evaluated before async arguments, once (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/168">#168</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/178">#178</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/182">#182</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">if</span></code>, <code class="docutils literal notranslate"><span class="pre">while</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;&amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">||</span></code>, assignment, <code class="docutils literal notranslate"><span class="pre">throw</span></code>: changed sync parts are used when another part is async; fixed assignment to a field of an async qualifier (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/163">#163</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/164">#164</a>)</p></li>
+<li><p>Async partial functions: all pattern binds are rebound, the closure keeps the <code class="docutils literal notranslate"><span class="pre">PartialFunction</span></code> type, a result in <code class="docutils literal notranslate"><span class="pre">F</span></code> is flattened in each case (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/154">#154</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/156">#156</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/158">#158</a>)</p></li>
+<li><p>Substitution of lambda parameters changes the types of local definitions and patterns (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/172">#172</a>)</p></li>
+<li><p>A spliced sequence argument (<code class="docutils literal notranslate"><span class="pre">xs*</span></code>) is bound with the type of the sequence (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/189">#189</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">await</span></code> of <code class="docutils literal notranslate"><span class="pre">F[a.type]</span></code> with an invariant monad, also in the compiler plugin (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/214">#214</a>)</p></li>
+<li><p>Inline methods: an async lambda bound to a parameter of a transparent inline method; <code class="docutils literal notranslate"><span class="pre">await</span></code> in a by-name argument; <code class="docutils literal notranslate"><span class="pre">await</span></code> in an argument of an inline call returning a lambda; an inline call with bindings as an argument keeps its bindings; a changed binding with an unchanged body is kept; async arguments are awaited in their order, before the next arguments are evaluated (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/185">#185</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/193">#193</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/208">#208</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/227">#227</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/230">#230</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/231">#231</a>)</p></li>
+<li><p>No <code class="docutils literal notranslate"><span class="pre">-Wunused</span></code> warnings for an async context parameter via a context lambda, and for val destructuring inside <code class="docutils literal notranslate"><span class="pre">async</span></code> (<code class="docutils literal notranslate"><span class="pre">-Wunused:patvars</span></code>) (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/146">#146</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/149">#149</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ValCpsTree</span></code> moved to another owner: the block with the val is built for the owner of the val, then moved (not reached by current transformations) (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/234">#234</a>)</p></li>
+</ul>
+</section>
+<section id="bug-fixes-compiler-plugin">
+<h3>Bug Fixes: compiler plugin<a class="headerlink" href="#bug-fixes-compiler-plugin" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Literal and singleton types of async values, required by the declared type, are kept (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/198">#198</a>); <code class="docutils literal notranslate"><span class="pre">if</span></code> / <code class="docutils literal notranslate"><span class="pre">match</span></code> with an async branch, bound to a val with a literal type (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/224">#224</a>)</p></li>
+<li><p>Local direct-style methods are transformed, also when copied into a new lambda (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/206">#206</a>)</p></li>
+<li><p>An async partial function literal with a result in <code class="docutils literal notranslate"><span class="pre">F</span></code> is unshifted (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/195">#195</a>); via runtime await it stays a partial function (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/219">#219</a>)</p></li>
+<li><p>A block with statements, which ends with a lambda or a partial function, keeps the statements before the lambda (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/218">#218</a>)</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">try</span></code> whose value is an async lambda stays a <code class="docutils literal notranslate"><span class="pre">try</span></code> (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/220">#220</a>)</p></li>
+<li><p>A record of an inlined binding is found by the symbol of the proxy (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/194">#194</a>)</p></li>
+</ul>
+</section>
+<section id="restrictions">
+<h3>Restrictions<a class="headerlink" href="#restrictions" title="Permalink to this heading">¶</a></h3>
+<p>Reported as a compile error, instead of failing or generating wrong code:</p>
+<ul class="simple">
+<li><p>Macro: a match with async cases, expected to have singleton types of terms (<code class="docutils literal notranslate"><span class="pre">x.type</span> <span class="pre">|</span> <span class="pre">y.type</span></code>) (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/issues/179">#179</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/180">#180</a>)</p></li>
+<li><p>Macro: an async lambda as the result of an inline call, which is cast, applied or bound to a variable (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/issues/192">#192</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/215">#215</a>)</p></li>
+<li><p>Plugin: an async finalizer of a <code class="docutils literal notranslate"><span class="pre">try</span></code> whose value is an async lambda (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/220">#220</a>)</p></li>
+</ul>
+</section>
+<section id="build">
+<h3>Build<a class="headerlink" href="#build" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Add Scala 3.10.1 to the cross versions (3.9.0 default, 3.8.4, 3.10.1); the <code class="docutils literal notranslate"><span class="pre">logic</span></code> and <code class="docutils literal notranslate"><span class="pre">loom</span></code> modules are cross-built too (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/239">#239</a>)</p></li>
+<li><p>Bump scala-js to 1.23.0, scalajs-env-nodejs to 1.7.0 (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/236">#236</a>)</p></li>
+<li><p>Bump scala-native to 0.5.13 (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/238">#238</a>)</p></li>
+</ul>
+</section>
+<section id="tests">
+<h3>Tests<a class="headerlink" href="#tests" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Selected <code class="docutils literal notranslate"><span class="pre">tests-cli</span></code> reproductions run against the current build on CI (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/147">#147</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/152">#152</a>)</p></li>
+<li><p>JS: async test methods return the <code class="docutils literal notranslate"><span class="pre">FutureCompleter</span></code> result, so they are awaited (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/160">#160</a>)</p></li>
+<li><p>Loom test runtimes: fixed races (flaky <code class="docutils literal notranslate"><span class="pre">Test18Loom.testPME</span></code>) (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/162">#162</a>, <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/173">#173</a>)</p></li>
+<li><p>futureScope: trace of scopes when <code class="docutils literal notranslate"><span class="pre">testExceptionPropagation</span></code> fails or times out (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/181">#181</a>)</p></li>
+<li><p>Compiler-plugin tests: Scala.js classpath without a hard-coded Scala version (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/237">#237</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">TestShiftSIP47</span></code> (SIP-47 clause interleaving) is enabled again (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/commit/9e4e582a">9e4e582</a>)</p></li>
+</ul>
+</section>
+<section id="documentation">
+<h3>Documentation<a class="headerlink" href="#documentation" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>Current release 1.4.1; the library needs Scala 3.9.0 or later (since 1.4.0); the <code class="docutils literal notranslate"><span class="pre">-next</span></code> artifacts, last published for 1.1.2, are no longer listed (<a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pull/241">#241</a>)</p></li>
+</ul>
+</section>
+<section id="notes">
+<h3>Notes<a class="headerlink" href="#notes" title="Permalink to this heading">¶</a></h3>
+<ul class="simple">
+<li><p>With Scala 3.10, <code class="docutils literal notranslate"><span class="pre">AsyncList.take(n)</span></code> and <code class="docutils literal notranslate"><span class="pre">AsyncIterator.take(n)</span></code> without the collection type are ambiguous: the 3.10 standard library adds <code class="docutils literal notranslate"><span class="pre">Factory.IArrayFactory</span></code>. Give the type: <code class="docutils literal notranslate"><span class="pre">take[List](n)</span></code>.</p></li>
+</ul>
+</section>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+  <div>
+    <h3><a href="../index.html">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">Changelog</a><ul>
+<li><a class="reference internal" href="#id1">1.4.1 (2026-12-12)</a><ul>
+<li><a class="reference internal" href="#bug-fixes-macro-async">Bug Fixes: macro (<code class="docutils literal notranslate"><span class="pre">async</span></code>)</a></li>
+<li><a class="reference internal" href="#bug-fixes-compiler-plugin">Bug Fixes: compiler plugin</a></li>
+<li><a class="reference internal" href="#restrictions">Restrictions</a></li>
+<li><a class="reference internal" href="#build">Build</a></li>
+<li><a class="reference internal" href="#tests">Tests</a></li>
+<li><a class="reference internal" href="#documentation">Documentation</a></li>
+<li><a class="reference internal" href="#notes">Notes</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/changelogs/changelog-1.4.1.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="nav-item nav-item-0"><a href="../index.html">dotty-cps-async 1.4.2 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Changelog</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2020-2026, Ruslan Shevchenko.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.2.3.
+    </div>
+  </body>
+</html>

@@ -1,0 +1,247 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="generator" content="Docutils 0.19: https://docutils.sourceforge.io/" />
+
+    <title>Automatic Coloring (deprecated) &#8212; dotty-cps-async 1.4.2 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/nature.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/css/s4defs-roles.css" />
+    <script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js"></script>
+    <script src="../_static/jquery.js"></script>
+    <script src="../_static/underscore.js"></script>
+    <script src="../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="../_static/doctools.js"></script>
+    <script src="../_static/sphinx_highlight.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="nav-item nav-item-0"><a href="../index.html">dotty-cps-async 1.4.2 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Automatic Coloring  (deprecated)</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="automatic-coloring-deprecated">
+<h1>Automatic Coloring  (deprecated)<a class="headerlink" href="#automatic-coloring-deprecated" title="Permalink to this heading">¶</a></h1>
+<section id="overview">
+<h2>Overview<a class="headerlink" href="#overview" title="Permalink to this heading">¶</a></h2>
+<p>Sometimes, especially when we work with distributed systems, most API calls are asynchronous and should be prefixed by <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/Async.scala#L19"><code class="docutils literal notranslate"><span class="pre">await</span></code></a>.  And we should remember what functions we should call async and what - not.  It is known as ‘async coloring problem’: i.e. we should split our code technically into two parts (colors):  one works with async expressions (i.e., <code class="docutils literal notranslate"><span class="pre">F[T]</span></code>) and one - sync. (<code class="docutils literal notranslate"><span class="pre">T</span></code> without <code class="docutils literal notranslate"><span class="pre">F</span></code>).</p>
+<p>If we want to put an asynchronous expression into a synchronous function, we should write <code class="docutils literal notranslate"><span class="pre">await(expr)</span></code> instead of <code class="docutils literal notranslate"><span class="pre">expr</span></code>, for transforming the synchronous code into an asynchronous one
+(see <a class="reference external" href="https://journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/"><strong>What Color is Your Function?</strong></a> for more detailed explanation).</p>
+<p>In <a class="reference external" href="https://dotty.epfl.ch/"><strong>Scala 3</strong></a>, we have types, so why not ask the compiler to do async coloring automatically?
+So, the code below</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="n">async</span><span class="p">[</span><span class="nc">Future</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"></span>
+<span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;http://www.example.com&quot;</span><span class="w"></span>
+<span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">await</span><span class="p">(</span><span class="n">api</span><span class="p">.</span><span class="n">fetchUrl</span><span class="p">(</span><span class="s">&quot;http://www.example.com&quot;</span><span class="p">))</span><span class="w"></span>
+<span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="n">theme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">.</span><span class="n">classifyText</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="w"></span>
+<span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="n">dmpInfo</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">await</span><span class="p">(</span><span class="n">api</span><span class="p">.</span><span class="n">retrieveDMPInfo</span><span class="p">(</span><span class="n">url</span><span class="p">,</span><span class="w"> </span><span class="n">await</span><span class="p">(</span><span class="n">theme</span><span class="p">),</span><span class="w"> </span><span class="s">&quot;1&quot;</span><span class="p">))</span><span class="w"></span>
+<span class="w">    </span><span class="n">dmpInfo</span><span class="w"></span>
+<span class="w">  </span><span class="p">}</span><span class="w"></span>
+</pre></div>
+</div>
+<p>can be written without <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/Async.scala#L19"><code class="docutils literal notranslate"><span class="pre">await</span></code></a> as:</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w">   </span><span class="k">import</span><span class="w"> </span><span class="nn">cps</span><span class="p">.</span><span class="nn">automaticColoring</span><span class="p">.</span><span class="k">given</span><span class="w">  </span>
+
+<span class="w">   </span><span class="kd">val</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">async</span><span class="p">[</span><span class="nc">Future</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"></span>
+<span class="w">     </span><span class="kd">val</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;http://www.example.com&quot;</span><span class="w"></span>
+<span class="w">     </span><span class="kd">val</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">.</span><span class="n">fetchUrl</span><span class="p">(</span><span class="s">&quot;http://www.example.com&quot;</span><span class="p">)</span><span class="w"></span>
+<span class="w">     </span><span class="kd">val</span><span class="w"> </span><span class="n">theme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">.</span><span class="n">classifyText</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="w"></span>
+<span class="w">     </span><span class="kd">val</span><span class="w"> </span><span class="n">dmpInfo</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">.</span><span class="n">retrieveDMPInfo</span><span class="p">(</span><span class="n">url</span><span class="p">,</span><span class="w"> </span><span class="n">theme</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;1&quot;</span><span class="p">)</span><span class="w"></span>
+<span class="w">     </span><span class="n">dmpInfo</span><span class="w"></span>
+<span class="w">   </span><span class="p">}</span><span class="w"></span>
+</pre></div>
+</div>
+<p>Note, that starting from 0.17 automatic coloring is deprecated in favor of direct context encoding.
+Assuming, that underlaying API use direct encoding, previous example can be rewritten as:</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w">   </span><span class="kd">val</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">async</span><span class="p">[</span><span class="nc">Future</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"></span>
+<span class="w">     </span><span class="kd">val</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;http://www.example.com&quot;</span><span class="w"></span>
+<span class="w">     </span><span class="kd">val</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">.</span><span class="n">fetchUrl</span><span class="p">(</span><span class="s">&quot;http://www.example.com&quot;</span><span class="p">)</span><span class="w"></span>
+<span class="w">     </span><span class="kd">val</span><span class="w"> </span><span class="n">theme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">.</span><span class="n">classifyText</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="w"></span>
+<span class="w">     </span><span class="kd">val</span><span class="w"> </span><span class="n">dmpInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">.</span><span class="n">retrieveDMPInfo</span><span class="p">(</span><span class="n">url</span><span class="p">,</span><span class="w"> </span><span class="n">theme</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;1&quot;</span><span class="p">)</span><span class="w"></span>
+<span class="w">     </span><span class="n">dmpInfo</span><span class="w"></span>
+<span class="w">   </span><span class="p">}</span><span class="w"></span>
+</pre></div>
+</div>
+</section>
+<section id="automatic-coloring-memoization-deprecated">
+<h2>Automatic Coloring &amp; Memoization (deprecated)<a class="headerlink" href="#automatic-coloring-memoization-deprecated" title="Permalink to this heading">¶</a></h2>
+<p>If the underlying monad supports execution caching for using this feature (i.e., two awaits on the same expression should not cause reevaluation), then implicit await is enough for automatic coloring.  But should we handle pure effect monads, which hold computations without starting them?</p>
+<p>Let’s look at the following code:</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">updateCounter</span><span class="p">(</span><span class="n">counter</span><span class="p">:</span><span class="w"> </span><span class="nc">Counter</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">async</span><span class="p">[</span><span class="nc">IO</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"></span>
+<span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">counter</span><span class="p">.</span><span class="n">increment</span><span class="p">()</span><span class="w"></span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nc">LOG_MOD</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">then</span><span class="w"></span>
+<span class="w">      </span><span class="n">log</span><span class="p">(</span><span class="s">s&quot;counter value = </span><span class="si">${</span><span class="n">await</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s">&quot;</span><span class="p">)</span><span class="w"></span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nc">LOG_TRESHOLD</span><span class="p">)</span><span class="w"> </span><span class="k">then</span><span class="w"></span>
+<span class="w">      </span><span class="c1">// Conversion will not be appliyed for == . </span>
+<span class="w">      </span><span class="c1">// For this example we want automatic conversion, so -1</span>
+<span class="w">      </span><span class="n">log</span><span class="p">(</span><span class="s">&quot;counter TRESHOLD&quot;</span><span class="p">)</span><span class="w"></span>
+<span class="w">  </span><span class="p">}</span><span class="w"></span>
+</pre></div>
+</div>
+<p>Assume IO is some pure effect monad, which holds a computation function that will be evaluated each time we need to get a value from the monad. <code class="docutils literal notranslate"><span class="pre">Counter.increment()</span></code> is an IO action:</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">Counter</span><span class="p">:</span><span class="w"></span>
+
+<span class="w">    </span><span class="k">def</span><span class="w"> </span><span class="nf">increment</span><span class="p">():</span><span class="w"> </span><span class="nc">IO</span><span class="p">[</span><span class="nc">Int</span><span class="p">]</span><span class="w"></span>
+</pre></div>
+</div>
+<p>The compiler will insert awaits when testing and printing value.
+For making two using of <code class="docutils literal notranslate"><span class="pre">val</span> <span class="pre">value</span></code> be the same value, we need to memoize value during the creation of <code class="docutils literal notranslate"><span class="pre">val</span></code>.
+Otherwise, the counter will be incremented three times instead of one.</p>
+<p>Signature of memoization operation can be different for different monads; this can be:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">memoize:</span> <span class="pre">F[X]</span> <span class="pre">=&gt;</span> <span class="pre">F[X]</span></code> for imperative monads.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">memoize:</span> <span class="pre">F[X]</span> <span class="pre">=&gt;</span> <span class="pre">F[F[X]]</span></code> for pure effect monads.  Internal <code class="docutils literal notranslate"><span class="pre">F[_]</span></code> holds cached computation. External <code class="docutils literal notranslate"><span class="pre">F[_]</span></code> - operation of getting a result from received cache. Flattening this expressin will return the original computation.</p></li>
+</ul>
+<p>If we want to provide support for automatic coloring for your monad, you should implement the <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/CpsMonadMemoization.scala"><code class="docutils literal notranslate"><span class="pre">CpsMonadMemoization[F]</span></code></a> trait, which can be one of:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">CpsMonadMemoization.Default</span></code> - if computations are cached in your monad by default.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CpsMonadMemoization.Inplace</span></code> - for imperative monads</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CpsMonadMemoization.Pure</span></code> - for pure effect monads.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CpsMonadMemoization.Dynamic</span></code> - for monads with custom memoization, which resolved with call-side types.</p></li>
+</ul>
+</section>
+<section id="safety-rules-for-using-memoized-effect">
+<h2>Safety rules for using memoized effect.<a class="headerlink" href="#safety-rules-for-using-memoized-effect" title="Permalink to this heading">¶</a></h2>
+<p>Safety rules for variable memoization are enforced with the help of additional preliminary analysis. If some variable is used only in a synchronous context (i.e., via <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/Async.scala#L19"><code class="docutils literal notranslate"><span class="pre">await</span></code></a>), it should be colored as synchronous (i.e., cached). If some variable is passed to other functions as effect - it should be colored asynchronous (i.e., uncached). If the variable is used in both synchronous and asynchronous contexts, we can’t deduce the programmer’s intention and report an error.</p>
+<p>Preliminary analysis using next algorithm:</p>
+<ul class="simple">
+<li><p>For each invocation of a variable inside <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/Async.scala"><code class="docutils literal notranslate"><span class="pre">async</span></code></a> block - count the number of calls with and without awaits.</p></li>
+<li><p>If we have a call with await, then using the same variable in ia call without await reported as an error (and vice-versa)</p></li>
+<li><p>If the variable, defined outside of the async block, is used in synchronous context more than once - the macro also will report an error.</p></li>
+</ul>
+</section>
+<section id="custom-value-discard-deprecated">
+<h2>Custom value discard (deprecated)<a class="headerlink" href="#custom-value-discard-deprecated" title="Permalink to this heading">¶</a></h2>
+<p>During the writing of asynchronous code,  a typical developers’ mistake is to forget to handle something connected with discarded values, like error processing or awaiting.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cps.customValueDiscard</span></code> limits the value discarding in the non-final expression in the block.  When enabled, value discarding is allowed only for those types <code class="docutils literal notranslate"><span class="pre">T</span></code>, for which it exists an implementation of a special <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/ValueDiscard.scala#L11"><code class="docutils literal notranslate"><span class="pre">ValueDiscard[T]</span></code></a>.</p>
+<ul class="simple">
+<li><p>If given <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/ValueDiscard.scala#L11"><code class="docutils literal notranslate"><span class="pre">ValueDiscard[T]</span></code></a> is not found in the current scope, then dropping values of this type is prohibited.</p></li>
+<li><p>If found <code class="docutils literal notranslate"><span class="pre">ValueDiscard.apply(t)</span></code> is called. The method is defined as a no-op for primitive types and can be extended by the developer for its own types.</p></li>
+</ul>
+<p>Example:</p>
+<p>Assume we have next api:</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w"> </span><span class="k">object</span><span class="w"> </span><span class="nc">api</span><span class="p">:</span><span class="w"></span>
+<span class="w">   </span><span class="k">def</span><span class="w"> </span><span class="nf">fetch</span><span class="p">(</span><span class="n">url</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">):</span><span class="w"> </span><span class="nc">Future</span><span class="p">[</span><span class="nc">String</span><span class="p">]</span><span class="w"></span>
+<span class="w">   </span><span class="k">def</span><span class="w"> </span><span class="nf">dryRun</span><span class="p">(</span><span class="n">data</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">):</span><span class="w"> </span><span class="nc">Future</span><span class="p">[</span><span class="nc">Unit</span><span class="p">]</span><span class="w"> </span>
+<span class="w">   </span><span class="k">def</span><span class="w"> </span><span class="nf">processData</span><span class="p">(</span><span class="n">data</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">):</span><span class="w"> </span><span class="nc">Future</span><span class="p">[</span><span class="nc">String</span><span class="p">]</span><span class="w"></span>
+</pre></div>
+</div>
+<p>Where the semantics of <code class="docutils literal notranslate"><span class="pre">dryRun</span></code>  - raise an error if it is impossible to run <code class="docutils literal notranslate"><span class="pre">processData()</span></code>.</p>
+<p>Let’s look at the next code:</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w"> </span><span class="c1">//import cps.customValueDiscard.given  // &lt; 0.9.3</span>
+<span class="w"> </span><span class="k">import</span><span class="w"> </span><span class="nn">cps</span><span class="p">.</span><span class="n">customValueDiscard</span>
+
+<span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">async</span><span class="p">[</span><span class="nc">Future</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"></span>
+<span class="w">   </span><span class="kd">val</span><span class="w"> </span><span class="n">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">await</span><span class="p">(</span><span class="n">api</span><span class="p">.</span><span class="n">fetch</span><span class="p">(</span><span class="s">&quot;http://www.example.com&quot;</span><span class="p">))</span><span class="w"></span>
+<span class="w">   </span><span class="n">dryRun</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="w"></span>
+<span class="w">   </span><span class="n">await</span><span class="p">(</span><span class="n">process</span><span class="p">(</span><span class="n">data</span><span class="p">))</span><span class="w"></span>
+<span class="w"> </span><span class="p">}</span><span class="w"> </span>
+</pre></div>
+</div>
+<p>Here the developer forgot to wrap <code class="docutils literal notranslate"><span class="pre">dryRun</span></code> into <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/Async.scala#L19"><code class="docutils literal notranslate"><span class="pre">await</span></code></a>.  But <code class="docutils literal notranslate"><span class="pre">customValueDiscard</span></code> feature is enabled and value discard operation is not defined for <a class="reference external" href="https://www.scala-lang.org/api/current/scala/concurrent/Future.html"><code class="docutils literal notranslate"><span class="pre">Future</span></code></a>, so this code will not compile.</p>
+<p>If you want to see a warning instead of an error, you can import <code class="docutils literal notranslate"><span class="pre">warnValueDiscard</span></code> feature:</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w"> </span><span class="c1">//import cps.warnValueDiscard.given  //  &lt; 0.9.3</span>
+<span class="w"> </span><span class="k">import</span><span class="w"> </span><span class="nn">cps</span><span class="p">.</span><span class="n">warnValueDiscard</span>
+</pre></div>
+</div>
+<p>Note that custom value discarding is automatically enabled for effect monads, to prevent situations where discarding values drop branches in the computation flow. Let’s look again at the code:</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="k">def</span><span class="w"> </span><span class="nf">updateCounter</span><span class="p">(</span><span class="n">counter</span><span class="p">:</span><span class="w"> </span><span class="nc">Counter</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">async</span><span class="p">[</span><span class="nc">IO</span><span class="p">]</span><span class="w"> </span><span class="p">{</span><span class="w"></span>
+<span class="w">    </span><span class="kd">val</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">counter</span><span class="p">.</span><span class="n">increment</span><span class="p">()</span><span class="w"></span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nc">LOG_MOD</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">then</span><span class="w"></span>
+<span class="w">      </span><span class="n">log</span><span class="p">(</span><span class="s">s&quot;counter value = </span><span class="si">${</span><span class="n">await</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="si">}</span><span class="s">&quot;</span><span class="p">)</span><span class="w"></span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nc">LOG_TRESHOLD</span><span class="w"> </span><span class="k">then</span><span class="w"></span>
+<span class="w">      </span><span class="c1">// Conversion will not be appliyed for == . For this example we want automatic conversion, so -1</span>
+<span class="w">      </span><span class="n">log</span><span class="p">(</span><span class="s">&quot;counter TRESHOLD&quot;</span><span class="p">)</span><span class="w"></span>
+<span class="w">  </span><span class="p">}</span><span class="w"></span>
+</pre></div>
+</div>
+<p>Assuming that logging is an IO operation, i.e. function <code class="docutils literal notranslate"><span class="pre">log</span></code> has the signature</p>
+<div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="w">   </span><span class="k">def</span><span class="w"> </span><span class="nf">log</span><span class="p">(</span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="nc">String</span><span class="p">):</span><span class="w"> </span><span class="nc">IO</span><span class="p">[</span><span class="nc">Unit</span><span class="p">]</span><span class="w"></span>
+</pre></div>
+</div>
+<p>Without custom value discarding, the log statement will be dropped.  (Type of <code class="docutils literal notranslate"><span class="pre">if</span></code> with one branch is <a class="reference external" href="https://www.scala-lang.org/api/current/scala/Unit.html"><code class="docutils literal notranslate"><span class="pre">Unit</span></code></a>, so type of the first branch should be <a class="reference external" href="https://www.scala-lang.org/api/current/scala/Unit.html"><code class="docutils literal notranslate"><span class="pre">Unit</span></code></a> and the <code class="docutils literal notranslate"><span class="pre">log</span></code> statement will be discarded).
+<a class="reference external" href="https://github.com/rssh/dotty-cps-async#dotty-cps-async"><strong>dotty-cps-async</strong></a> provides special <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/ff25b61f93e49a1ae39df248dbe4af980cd7f948/shared/src/main/scala/cps/ValueDiscard.scala#L44"><code class="docutils literal notranslate"><span class="pre">AwaitValueDiscard</span></code></a>  which forces the monad to be evaluated before being discarded.  We recommend to use this discard as default for <code class="docutils literal notranslate"><span class="pre">IO[Unit]</span></code>.</p>
+</section>
+<section id="migration-from-automatic-coloring">
+<h2>Migration from automatic coloring.<a class="headerlink" href="#migration-from-automatic-coloring" title="Permalink to this heading">¶</a></h2>
+<p>If you use eager cacheable async monad (i.e. Future) than you have two choices:</p>
+<ul class="simple">
+<li><p>move implicit transformation from <code class="docutils literal notranslate"><span class="pre">Future[T]</span></code> to <code class="docutils literal notranslate"><span class="pre">T</span></code> into you application</p></li>
+<li><p>add to underlying API methods with direct context encoding and call those methods in the direct style.</p></li>
+</ul>
+<p>For lazy evaluation monads (IO, ZIO, etc … ) only last option is available.</p>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+  <div>
+    <h3><a href="../index.html">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">Automatic Coloring  (deprecated)</a><ul>
+<li><a class="reference internal" href="#overview">Overview</a></li>
+<li><a class="reference internal" href="#automatic-coloring-memoization-deprecated">Automatic Coloring &amp; Memoization (deprecated)</a></li>
+<li><a class="reference internal" href="#safety-rules-for-using-memoized-effect">Safety rules for using memoized effect.</a></li>
+<li><a class="reference internal" href="#custom-value-discard-deprecated">Custom value discard (deprecated)</a></li>
+<li><a class="reference internal" href="#migration-from-automatic-coloring">Migration from automatic coloring.</a></li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/manual/AutomaticColoring.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="nav-item nav-item-0"><a href="../index.html">dotty-cps-async 1.4.2 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Automatic Coloring  (deprecated)</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2020-2026, Ruslan Shevchenko.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.2.3.
+    </div>
+  </body>
+</html>
