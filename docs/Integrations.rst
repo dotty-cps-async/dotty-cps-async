@@ -8,9 +8,11 @@ Third-party effect stacks are provided in external modules.
  
 
 io.github.dotty-cps-async/cps-async-connect
-----------------------
+-------------------------------------------
 
-GitHub project: https://github.com/rssh/cps-async-connect
+GitHub project: https://github.com/dotty-cps-async/cps-async-connect
+
+API documentation: https://dotty-cps-async.github.io/cps-async-connect/
 
 
 Cats Effect
@@ -64,37 +66,45 @@ Add dependency |cps-async-connect-scalaz|_ to your ``build.sbt`` to integrate |S
 ZIO and ZIO Streams
 ^^^^^^^^^^^^^^^^^^^
 
-Add dependency |cps-async-connect-zio|_ to your ``build.sbt`` to integrate |ZIO|_ :
-
-For 1.0.x series:
-
- .. code-block:: scala
-
-  libraryDependencies += "dev.zio" %% "zio" % zio1Version
-  libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-zio" % cpsAsyncConnectVersion
-
-For 2.0.x series:
+Add dependency |cps-async-connect-zio2|_ to your ``build.sbt`` to integrate |ZIO|_ 2.x :
 
  .. code-block:: scala
 
   libraryDependencies += "dev.zio" %% "zio" % zio2Version
-  libraryDependencies += "io.github.dotty-cps-async" %% "cps-async-connect-zio2" % cpsAsyncConnectVersion
+  libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-zio2" % cpsAsyncConnectVersion
+
+For loom-based invocation of HO arguments on JDK-21+ also add `cps-async-connect-zio2-loom` artifact.
+
+ .. code-block:: scala
+
+  libraryDependencies += "io.github.dotty-cps-async" %% "cps-async-connect-zio2-loom" % cpsAsyncConnectVersion
+
+ZIO 1.x is supported up to cps-async-connect 1.4.0, by ``cps-async-connect-zio``.
 
 
 |ZIO|_ GitHub: |zio/zio|_, Maven : |dev.zio|_.
 
 
-Akka Stream
-^^^^^^^^^^^
+Pekko Stream
+^^^^^^^^^^^^
 
-Add dependency |cps-async-connect-akka-stream|_ to your ``build.sbt`` to integrate Lightbend's |Akka Stream|_ :
+Add dependency |cps-async-connect-pekko-stream|_ to your ``build.sbt`` to integrate Apache |Pekko Stream|_ 1.x :
 
  .. code-block:: scala
 
-  libraryDependencies += "com.typesafe.akka" %% "akka-stream" % akkaVersion
-  libraryDependencies += "io.github.dotty-cps-async" %%% "cps-async-connect-akka-stream" % cpsAsyncConnectVersion
+  libraryDependencies += "org.apache.pekko" %% "pekko-stream" % pekkoVersion
+  libraryDependencies += "io.github.dotty-cps-async" %% "cps-async-connect-pekko-stream" % cpsAsyncConnectVersion
 
-|Akka Stream|_ GitHub : |akka/akka|_, Maven : |com.typesafe.akka»akka-stream|_.
+For Pekko 2.x, use ``cps-async-connect-pekko2-stream`` instead:
+
+ .. code-block:: scala
+
+  libraryDependencies += "org.apache.pekko" %% "pekko-stream" % pekko2Version
+  libraryDependencies += "io.github.dotty-cps-async" %% "cps-async-connect-pekko2-stream" % cpsAsyncConnectVersion
+
+|Pekko Stream|_ GitHub : |apache/pekko|_, Maven : |org.apache.pekko»pekko-stream|_.
+
+Akka Stream is supported up to cps-async-connect 1.1.4, by ``cps-async-connect-akka-stream``.
 
 FS2 Stream
 ^^^^^^^^^^
@@ -113,7 +123,8 @@ Add dependency |cps-async-connect-fs2|_ to your ``build.sbt`` to integrate Typel
 Probability Monad
 ^^^^^^^^^^^^^^^^^
 
-Add dependency |cps-async-connect-probability-monad|_ to your ``build.sbt``.
+The integration with |jliszka/probability-monad|_ is available up to cps-async-connect 1.4.0, as ``cps-async-connect-probabiliy-monad``.
+A probability monad as a module of dotty-cps-async is proposed in |issue 253|_.
 
 
 
@@ -134,12 +145,6 @@ If you have implemented |CpsMonad|_ support for some effect stack and want to me
 .. ###########################################################################
 .. ## Hyperlink definitions with text formating (e.g. verbatim, bold)
 
-.. |Akka Stream| replace:: **Akka Stream**
-.. _Akka Stream: <https://doc.akka.io/docs/akka/current/stream/
-
-.. |akka/akka| replace:: ``akka/akka``
-.. _akka/akka: https://github.com/akka/akka
-
 .. |Cats Effect| replace:: **Cats Effect**
 .. _Cats Effect: https://typelevel.org/cats-effect/
 
@@ -149,42 +154,42 @@ If you have implemented |CpsMonad|_ support for some effect stack and want to me
 .. |co.fs2| replace:: ``co.fs2``
 .. _co.fs2: https://mvnrepository.com/artifact/co.fs2
 
-.. |com.typesafe.akka»akka-stream| replace:: ``com.typesafe.akka»akka-stream``
-.. _com.typesafe.akka»akka-stream : https://mvnrepository.com/artifact/com.typesafe.akka/akka-stream
-
 .. |CompletableFuture| replace:: ``CompletableFuture``
-.. _CompletableFuture: https://github.com/rssh/dotty-cps-async/blob/master/jvm/src/main/scala/cps/monads/CompletableFutureCpsMonad.scala
-
-.. |cps-async-connect-akka-stream| replace:: ``cps-async-connect-akka-stream``
-.. _cps-async-connect-akka-stream: https://github.com/rssh/cps-async-connect#akka-streams
+.. _CompletableFuture: https://github.com/dotty-cps-async/dotty-cps-async/blob/master/jvm/src/main/scala/cps/monads/CompletableFutureCpsMonad.scala
 
 .. |cps-async-connect-cats-effect| replace:: ``cps-async-connect-cats-effect``
-.. _cps-async-connect-cats-effect: https://github.com/rssh/cps-async-connect#cats-effect
+.. _cps-async-connect-cats-effect: https://github.com/dotty-cps-async/cps-async-connect#cats-effects
 
 .. |cps-async-connect-fs2| replace:: ``cps-async-connect-fs2``
-.. _cps-async-connect-fs2: https://github.com/rssh/cps-async-connect#fs2-streams
+.. _cps-async-connect-fs2: https://github.com/dotty-cps-async/cps-async-connect#fs2-streams
 
 .. |cps-async-connect-monix| replace:: ``cps-async-connect-monix``
-.. _cps-async-connect-monix: https://github.com/rssh/cps-async-connect#monix
+.. _cps-async-connect-monix: https://github.com/dotty-cps-async/cps-async-connect#monix
+
+.. |cps-async-connect-pekko-stream| replace:: ``cps-async-connect-pekko-stream``
+.. _cps-async-connect-pekko-stream: https://github.com/dotty-cps-async/cps-async-connect#pekko-streams
 
 .. |cps-async-connect-scalaz| replace:: ``cps-async-connect-scalaz``
-.. _cps-async-connect-scalaz: https://github.com/rssh/cps-async-connect#scalaz-io
+.. _cps-async-connect-scalaz: https://github.com/dotty-cps-async/cps-async-connect#scalaz-io
 
-.. |cps-async-connect-zio| replace:: ``cps-async-connect-zio``
-.. _cps-async-connect-zio: https://github.com/rssh/cps-async-connect#zio
+.. |cps-async-connect-zio2| replace:: ``cps-async-connect-zio2``
+.. _cps-async-connect-zio2: https://github.com/dotty-cps-async/cps-async-connect#zio
 
-.. |cps-async-connect-probability-monad| replace:: ``cps-async-connect-probability-monad``
-.. _cps-async-connect-probability-monad: https://github.com/rssh/cps-async-connect#probability-monad
+.. |issue 253| replace:: dotty-cps-async#253
+.. _issue 253: https://github.com/dotty-cps-async/dotty-cps-async/issues/253
+
+.. |jliszka/probability-monad| replace:: ``jliszka/probability-monad``
+.. _jliszka/probability-monad: https://github.com/jliszka/probability-monad
 
 
 .. |CpsMonad| replace:: ``CpsMonad``
-.. _CpsMonad: https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/CpsMonad.scala#L20
+.. _CpsMonad: https://github.com/dotty-cps-async/dotty-cps-async/blob/master/shared/src/main/scala/cps/CpsMonad.scala#L20
 
 .. |dev.zio| replace:: ``dev.zio``
 .. _dev.zio: https://mvnrepository.com/artifact/dev.zio
 
 .. |dotty-cps-async| replace:: **dotty-cps-async**
-.. _dotty-cps-async: https://github.com/rssh/dotty-cps-async#dotty-cps-async
+.. _dotty-cps-async: https://github.com/dotty-cps-async/dotty-cps-async#dotty-cps-async
 
 .. |FS2| replace:: **FS2**
 .. _FS2: https://fs2.io/
@@ -193,19 +198,28 @@ If you have implemented |CpsMonad|_ support for some effect stack and want to me
 .. _io.monix: https://mvnrepository.com/artifact/io.monix
 
 .. |FutureAsyncMonad| replace:: ``FutureAsyncMonad``
-.. _FutureAsyncMonad: https://https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/monads/FutureAsyncMonad.scala
+.. _FutureAsyncMonad: https://github.com/dotty-cps-async/dotty-cps-async/blob/master/shared/src/main/scala/cps/monads/FutureAsyncMonad.scala
 
 .. |JSFuture| replace:: ``JSFuture``
-.. _JSFuture: https://github.com/rssh/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/jsfuture/JSFuture.scala
+.. _JSFuture: https://github.com/dotty-cps-async/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/jsfuture/JSFuture.scala
 
 .. |js.Promise| replace:: ``js.Promise``
-.. _js.Promise: https://github.com/rssh/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/PromiseCpsAwaitable.scala
+.. _js.Promise: https://github.com/dotty-cps-async/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/PromiseCpsAwaitable.scala
 
 .. |Monix| replace:: **Monix**
 .. _Monix: https://monix.io/
 
 .. |monix/monix| replace:: ``monix/monix``
 .. _monix/monix: https://github.com/monix/monix
+
+.. |org.apache.pekko»pekko-stream| replace:: ``org.apache.pekko»pekko-stream``
+.. _org.apache.pekko»pekko-stream : https://mvnrepository.com/artifact/org.apache.pekko/pekko-stream
+
+.. |apache/pekko| replace:: ``apache/pekko``
+.. _apache/pekko: https://github.com/apache/pekko
+
+.. |Pekko Stream| replace:: **Pekko Stream**
+.. _Pekko Stream: https://pekko.apache.org/docs/pekko/current/stream/
 
 .. |org.scalaz| replace:: ``org.scalaz``
 .. _org.scalaz: https://mvnrepository.com/artifact/org.scalaz
@@ -214,7 +228,7 @@ If you have implemented |CpsMonad|_ support for some effect stack and want to me
 .. _org.typelevel»cats-effect : https://mvnrepository.com/artifact/org.typelevel/cats-effect
 
 .. |pull request| replace:: pull request
-.. _pull request: https://github.com/rssh/dotty-cps-async/pulls
+.. _pull request: https://github.com/dotty-cps-async/dotty-cps-async/pulls
 
 .. |Scalaz IO| replace:: **Scalaz IO**
 .. _Scalaz IO: https://scalaz.github.io/
