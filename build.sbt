@@ -3,7 +3,7 @@ val supportedScalaVersions = Seq(dottyVersion, "3.8.4", "3.10.1")
 
 import scala.scalanative.build._
 
-ThisBuild / version := "1.4.1-SNAPSHOT"
+ThisBuild / version := "1.4.2"
 ThisBuild / versionScheme := Some("semver-spec")
 ThisBuild / publishTo := localStaging.value
 
