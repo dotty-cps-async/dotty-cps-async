@@ -161,6 +161,16 @@ lazy val compilerPlugin = project
     ),
     crossVersion := CrossVersion.full,
     crossScalaVersions := supportedScalaVersions,
+    // The javadoc jar, which Maven Central requires, contains only a README, without scaladoc: it is of no use for a compiler
+    // plugin, and it took 1.5-3.4 MB for each Scala version of the monthly publishing limit of Maven Central.
+    Compile / packageDoc / mappings := {
+      val readme = target.value / "javadoc-stub" / "README.md"
+      IO.write(
+        readme,
+        s"# ${name.value}\n\nThe compiler plugin of dotty-cps-async: https://dotty-cps-async.github.io/dotty-cps-async/\n"
+      )
+      Seq(fileConverter.value.toVirtualFile(readme.toPath) -> "README.md")
+    },
     // TODO: split test into subdirectories.
     // Test/scalacOptions ++= {
     //   val jar = (Compile / packageBin).value
