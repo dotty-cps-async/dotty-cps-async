@@ -6,8 +6,6 @@ Sbt Example
 
 The current release is 1.4.2.  See `changelogs/changelog-1.4.2.md`_ for details.
 
-**Note**: 1.4.2 is not on Maven Central yet: add the repository on GitHub Pages to the resolvers, see `Repository on GitHub Pages`_.
-
 Sbt dependency:
 
  .. code-block:: scala
@@ -26,41 +24,6 @@ JavaScript and Native targets are also supported.
 **Note**: :red:`%%%` automatically determines whether we are in a Scala/JVM or a Scala.js or a Scala.Native project (see |Scala.js Cross-Building|_).
 
 Since 1.4.0 the library is compiled with Scala 3.9.0, so it can be used in projects with Scala 3.9.0 or later.
-
-
-Repository on GitHub Pages
---------------------------
-
-Because of the monthly publishing limit of Maven Central, 1.4.2 is published first to a Maven repository on GitHub Pages,
-https://dotty-cps-async.github.io/maven-repo/, and to Maven Central later. The artifacts are the same, signed with the same key.
-Until 1.4.2 is on Maven Central, add this repository to the resolvers of your build.
-
-sbt:
-
- .. code-block:: scala
-
-   resolvers += "dotty-cps-async" at "https://dotty-cps-async.github.io/maven-repo/"
-
-scala-cli:
-
- .. code-block:: scala
-
-   //> using repository https://dotty-cps-async.github.io/maven-repo/
-   //> using dep io.github.dotty-cps-async::dotty-cps-async:1.4.2
-
-mill:
-
- .. code-block:: scala
-
-   import coursier.maven.MavenRepository
-
-   def repositoriesTask = T.task {
-     super.repositoriesTask() ++ Seq(MavenRepository("https://dotty-cps-async.github.io/maven-repo/"))
-   }
-
-The repository has all the modules of the release: the library for JVM, Scala.js and Scala Native, the compiler plugin,
-``dotty-cps-async-logic`` and ``dotty-cps-async-loom``.
-
 
 
 Compiler Plugin
