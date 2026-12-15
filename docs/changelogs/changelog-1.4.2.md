@@ -14,7 +14,7 @@
 
 ### Notes
 
-*   Because of the monthly publishing limit of Maven Central, 1.4.2 is published first to the Maven repository https://dotty-cps-async.github.io/maven-repo/, and to Maven Central later. Until then, add the repository: `resolvers += "dotty-cps-async" at "https://dotty-cps-async.github.io/maven-repo/"` (sbt), `//> using repository https://dotty-cps-async.github.io/maven-repo/` (scala-cli).
+*   Because of the monthly publishing limit of Maven Central, 1.4.2 was published first (2026-12-13) to the Maven repository on GitHub Pages, https://dotty-cps-async.github.io/maven-repo/, and to Maven Central on 2026-12-15, with the same files. No extra resolver is needed now.
 
 [#244]: https://github.com/dotty-cps-async/dotty-cps-async/issues/244
 [#245]: https://github.com/dotty-cps-async/dotty-cps-async/pull/245
