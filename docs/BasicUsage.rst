@@ -26,6 +26,41 @@ JavaScript and Native targets are also supported.
 Since 1.4.0 the library is compiled with Scala 3.9.0, so it can be used in projects with Scala 3.9.0 or later.
 
 
+Repository on GitHub Pages
+--------------------------
+
+Releases are also published to a Maven repository on GitHub Pages, https://dotty-cps-async.github.io/maven-repo/,
+with the same files as on Maven Central, signed with the same key. A release can be there first, when it can't go
+to Maven Central right away (Maven Central has a monthly publishing limit). To use it, add it to the resolvers of your build.
+
+sbt:
+
+ .. code-block:: scala
+
+   resolvers += "dotty-cps-async" at "https://dotty-cps-async.github.io/maven-repo/"
+
+scala-cli:
+
+ .. code-block:: scala
+
+   //> using repository https://dotty-cps-async.github.io/maven-repo/
+   //> using dep io.github.dotty-cps-async::dotty-cps-async:1.4.2
+
+mill:
+
+ .. code-block:: scala
+
+   import coursier.maven.MavenRepository
+
+   def repositoriesTask = T.task {
+     super.repositoriesTask() ++ Seq(MavenRepository("https://dotty-cps-async.github.io/maven-repo/"))
+   }
+
+The repository has all the modules of the release: the library for JVM, Scala.js and Scala Native, the compiler plugin,
+``dotty-cps-async-logic`` and ``dotty-cps-async-loom``.
+
+
+
 Compiler Plugin
 ---------------
 
