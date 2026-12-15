@@ -127,7 +127,7 @@ with <code class="docutils literal notranslate"><span class="pre">CpsConcurrentM
 </div>
 <p>Here <code class="docutils literal notranslate"><span class="pre">Spawned[A]</span></code> represents a running fiber (e.g., <code class="docutils literal notranslate"><span class="pre">Fiber[A]</span></code> in Cats Effect, <code class="docutils literal notranslate"><span class="pre">Fiber[E,</span> <span class="pre">A]</span></code> in ZIO).</p>
 <p>For eager monads like <code class="docutils literal notranslate"><span class="pre">Future</span></code>, use <code class="docutils literal notranslate"><span class="pre">CpsSchedulingMonad</span></code> instead, where <code class="docutils literal notranslate"><span class="pre">Spawned[A]</span> <span class="pre">=</span> <span class="pre">F[A]</span></code> and spawning is immediate.</p>
-<p>See the <a class="reference internal" href="manual/Integrations.html#integrations"><span class="std std-ref">Integrations</span></a> section for ready-made instances for Cats Effect, ZIO, and other frameworks.</p>
+<p>See the <a class="reference internal" href="Integrations.html#integrations"><span class="std std-ref">Integrations</span></a> section for ready-made instances for Cats Effect, ZIO, and other frameworks.</p>
 </section>
 <section id="stack-safe-monadic-recursion-tailrecm">
 <h2>Stack-safe monadic recursion (tailRecM)<a class="headerlink" href="#stack-safe-monadic-recursion-tailrecm" title="Permalink to this heading">¶</a></h2>

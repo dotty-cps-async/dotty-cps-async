@@ -48,7 +48,6 @@
 <section id="sbt-example">
 <h2>Sbt Example<a class="headerlink" href="#sbt-example" title="Permalink to this heading">¶</a></h2>
 <p>The current release is 1.4.2.  See <a class="reference external" href="changelogs/changelog-1.4.2.md">changelogs/changelog-1.4.2.md</a> for details.</p>
-<p><strong>Note</strong>: 1.4.2 is not on Maven Central yet: add the repository on GitHub Pages to the resolvers, see <a class="reference internal" href="#repository-on-github-pages">Repository on GitHub Pages</a>.</p>
 <p>Sbt dependency:</p>
 <blockquote>
 <div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="s">&quot;1.4.2&quot;</span><span class="w"></span>
@@ -66,9 +65,9 @@
 </section>
 <section id="repository-on-github-pages">
 <h2>Repository on GitHub Pages<a class="headerlink" href="#repository-on-github-pages" title="Permalink to this heading">¶</a></h2>
-<p>Because of the monthly publishing limit of Maven Central, 1.4.2 is published first to a Maven repository on GitHub Pages,
-<a class="reference external" href="https://dotty-cps-async.github.io/maven-repo/">https://dotty-cps-async.github.io/maven-repo/</a>, and to Maven Central later. The artifacts are the same, signed with the same key.
-Until 1.4.2 is on Maven Central, add this repository to the resolvers of your build.</p>
+<p>Releases are also published to a Maven repository on GitHub Pages, <a class="reference external" href="https://dotty-cps-async.github.io/maven-repo/">https://dotty-cps-async.github.io/maven-repo/</a>,
+with the same files as on Maven Central, signed with the same key. A release can be there first, when it can’t go
+to Maven Central right away (Maven Central has a monthly publishing limit). To use it, add it to the resolvers of your build.</p>
 <p>sbt:</p>
 <blockquote>
 <div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">resolvers</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;dotty-cps-async&quot;</span><span class="w"> </span><span class="n">at</span><span class="w"> </span><span class="s">&quot;https://dotty-cps-async.github.io/maven-repo/&quot;</span><span class="w"></span>
@@ -206,7 +205,7 @@ For more information, please write a request to <a class="reference external" hr
 </pre></div>
 </div>
 </div></blockquote>
-<p><strong>Note</strong>: The <a class="reference internal" href="manual/Integrations.html#integrations"><span class="std std-ref">Integrations</span></a> section lists further library dependencies needed for integration with well-known monadic frameworks such as <a class="reference external" href="https://typelevel.org/cats-effect/"><strong>Cats Effect</strong></a>, <a class="reference external" href="https://monix.io/"><strong>Monix</strong></a>, <a class="reference external" href="https://scalaz.github.io"><strong>ScalaZ IO</strong></a> or <a class="reference external" href="https://zio.dev/"><strong>ZIO</strong></a> and streaming frameworks like <a class="reference external" href="https://doc.akka.io/docs/akka/current/stream/"><strong>Akka Streams</strong></a> and <a class="reference external" href="https://fs2.io"><strong>Fs2</strong></a>.</p>
+<p><strong>Note</strong>: The <a class="reference internal" href="Integrations.html#integrations"><span class="std std-ref">Integrations</span></a> section lists further library dependencies needed for integration with well-known monadic frameworks such as <a class="reference external" href="https://typelevel.org/cats-effect/"><strong>Cats Effect</strong></a>, <a class="reference external" href="https://monix.io/"><strong>Monix</strong></a>, <a class="reference external" href="https://scalaz.github.io"><strong>ScalaZ IO</strong></a> or <a class="reference external" href="https://zio.dev/"><strong>ZIO</strong></a> and streaming frameworks like <a class="reference external" href="https://doc.akka.io/docs/akka/current/stream/"><strong>Akka Streams</strong></a> and <a class="reference external" href="https://fs2.io"><strong>Fs2</strong></a>.</p>
 <p>A monad  can also be abstracted out as in the following example:</p>
 <blockquote>
 <div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="k">trait</span><span class="w"> </span><span class="nc">Handler</span><span class="p">[</span><span class="nc">F</span><span class="p">[</span><span class="n">_</span><span class="p">]:</span><span class="w"> </span><span class="nc">CpsTryMonad</span><span class="p">]:</span><span class="w"></span>

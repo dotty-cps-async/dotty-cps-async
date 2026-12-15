@@ -45,14 +45,15 @@
             
   <section id="integrations">
 <h1>Integrations<a class="headerlink" href="#integrations" title="Permalink to this heading">¶</a></h1>
-<p><a class="reference external" href="https://github.com/rssh/dotty-cps-async#dotty-cps-async"><strong>dotty-cps-async</strong></a> itself provides type classes for monads, available without external dependencies: this is  <a class="reference external" href="https://https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/monads/FutureAsyncMonad.scala"><code class="docutils literal notranslate"><span class="pre">FutureAsyncMonad</span></code></a> ,  JVM-only Java <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/jvm/src/main/scala/cps/monads/CompletableFutureCpsMonad.scala"><code class="docutils literal notranslate"><span class="pre">CompletableFuture</span></code></a> and JS-only <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/PromiseCpsAwaitable.scala"><code class="docutils literal notranslate"><span class="pre">js.Promise</span></code></a>  and <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/jsfuture/JSFuture.scala"><code class="docutils literal notranslate"><span class="pre">JSFuture</span></code></a> .</p>
+<p><a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async#dotty-cps-async"><strong>dotty-cps-async</strong></a> itself provides type classes for monads, available without external dependencies: this is  <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/blob/master/shared/src/main/scala/cps/monads/FutureAsyncMonad.scala"><code class="docutils literal notranslate"><span class="pre">FutureAsyncMonad</span></code></a> ,  JVM-only Java <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/blob/master/jvm/src/main/scala/cps/monads/CompletableFutureCpsMonad.scala"><code class="docutils literal notranslate"><span class="pre">CompletableFuture</span></code></a> and JS-only <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/PromiseCpsAwaitable.scala"><code class="docutils literal notranslate"><span class="pre">js.Promise</span></code></a>  and <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/blob/master/js/src/main/scala/cps/monads/jsfuture/JSFuture.scala"><code class="docutils literal notranslate"><span class="pre">JSFuture</span></code></a> .</p>
 <p>Third-party effect stacks are provided in external modules.</p>
 <section id="io-github-dotty-cps-async-cps-async-connect">
 <h2>io.github.dotty-cps-async/cps-async-connect<a class="headerlink" href="#io-github-dotty-cps-async-cps-async-connect" title="Permalink to this heading">¶</a></h2>
-<p>GitHub project: <a class="reference external" href="https://github.com/rssh/cps-async-connect">https://github.com/rssh/cps-async-connect</a></p>
+<p>GitHub project: <a class="reference external" href="https://github.com/dotty-cps-async/cps-async-connect">https://github.com/dotty-cps-async/cps-async-connect</a></p>
+<p>API documentation: <a class="reference external" href="https://dotty-cps-async.github.io/cps-async-connect/">https://dotty-cps-async.github.io/cps-async-connect/</a></p>
 <section id="cats-effect">
 <h3>Cats Effect<a class="headerlink" href="#cats-effect" title="Permalink to this heading">¶</a></h3>
-<p>Add dependency <a class="reference external" href="https://github.com/rssh/cps-async-connect#cats-effect"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-cats-effect</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate <a class="reference external" href="https://typelevel.org/cats-effect/"><strong>Cats Effect</strong></a> :</p>
+<p>Add dependency <a class="reference external" href="https://github.com/dotty-cps-async/cps-async-connect#cats-effects"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-cats-effect</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate <a class="reference external" href="https://typelevel.org/cats-effect/"><strong>Cats Effect</strong></a> :</p>
 <blockquote>
 <div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;org.typelevel&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;cats-effect&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">catsEffectVersion</span><span class="w"></span>
 <span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-cats-effect&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
@@ -70,7 +71,7 @@
 </section>
 <section id="monix">
 <h3>Monix<a class="headerlink" href="#monix" title="Permalink to this heading">¶</a></h3>
-<p>Add dependency <a class="reference external" href="https://github.com/rssh/cps-async-connect#monix"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-monix</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate <a class="reference external" href="https://monix.io/"><strong>Monix</strong></a> :</p>
+<p>Add dependency <a class="reference external" href="https://github.com/dotty-cps-async/cps-async-connect#monix"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-monix</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate <a class="reference external" href="https://monix.io/"><strong>Monix</strong></a> :</p>
 <blockquote>
 <div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.monix&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;monix&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="s">&quot;3.4.1&quot;</span><span class="w"></span>
 <span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-monix&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
@@ -81,7 +82,7 @@
 </section>
 <section id="scalaz-io">
 <h3>Scalaz IO<a class="headerlink" href="#scalaz-io" title="Permalink to this heading">¶</a></h3>
-<p>Add dependency <a class="reference external" href="https://github.com/rssh/cps-async-connect#scalaz-io"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-scalaz</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate <a class="reference external" href="https://scalaz.github.io/"><strong>Scalaz IO</strong></a>:</p>
+<p>Add dependency <a class="reference external" href="https://github.com/dotty-cps-async/cps-async-connect#scalaz-io"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-scalaz</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate <a class="reference external" href="https://scalaz.github.io/"><strong>Scalaz IO</strong></a>:</p>
 <blockquote>
 <div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;org.scalaz&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;scalaz-core&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="s">&quot;7.4.0-M12&quot;</span><span class="w"></span>
 <span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;org.scalaz&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;scalaz-effect&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="s">&quot;7.4.0-M12&quot;</span><span class="w"></span>
@@ -93,37 +94,44 @@
 </section>
 <section id="zio-and-zio-streams">
 <h3>ZIO and ZIO Streams<a class="headerlink" href="#zio-and-zio-streams" title="Permalink to this heading">¶</a></h3>
-<p>Add dependency <a class="reference external" href="https://github.com/rssh/cps-async-connect#zio"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-zio</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate <a class="reference external" href="https://zio.dev/"><strong>ZIO</strong></a> :</p>
-<p>For 1.0.x series:</p>
-<blockquote>
-<div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;dev.zio&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;zio&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">zio1Version</span><span class="w"></span>
-<span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-zio&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
-</pre></div>
-</div>
-</div></blockquote>
-<p>For 2.0.x series:</p>
+<p>Add dependency <a class="reference external" href="https://github.com/dotty-cps-async/cps-async-connect#zio"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-zio2</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate <a class="reference external" href="https://zio.dev/"><strong>ZIO</strong></a> 2.x :</p>
 <blockquote>
 <div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;dev.zio&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;zio&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">zio2Version</span><span class="w"></span>
-<span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-zio2&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
+<span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-zio2&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
 </pre></div>
 </div>
 </div></blockquote>
+<p>For loom-based invocation of HO arguments on JDK-21+ also add <cite>cps-async-connect-zio2-loom</cite> artifact.</p>
+<blockquote>
+<div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-zio2-loom&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
+</pre></div>
+</div>
+</div></blockquote>
+<p>ZIO 1.x is supported up to cps-async-connect 1.4.0, by <code class="docutils literal notranslate"><span class="pre">cps-async-connect-zio</span></code>.</p>
 <p><a class="reference external" href="https://zio.dev/"><strong>ZIO</strong></a> GitHub: <a class="reference external" href="https://github.com/zio/zio"><code class="docutils literal notranslate"><span class="pre">zio/zio</span></code></a>, Maven : <a class="reference external" href="https://mvnrepository.com/artifact/dev.zio"><code class="docutils literal notranslate"><span class="pre">dev.zio</span></code></a>.</p>
 </section>
-<section id="akka-stream">
-<h3>Akka Stream<a class="headerlink" href="#akka-stream" title="Permalink to this heading">¶</a></h3>
-<p>Add dependency <a class="reference external" href="https://github.com/rssh/cps-async-connect#akka-streams"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-akka-stream</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate Lightbend’s <a class="reference external" href="&lt;https://doc.akka.io/docs/akka/current/stream/"><strong>Akka Stream</strong></a> :</p>
+<section id="pekko-stream">
+<h3>Pekko Stream<a class="headerlink" href="#pekko-stream" title="Permalink to this heading">¶</a></h3>
+<p>Add dependency <a class="reference external" href="https://github.com/dotty-cps-async/cps-async-connect#pekko-streams"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-pekko-stream</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate Apache <a class="reference external" href="https://pekko.apache.org/docs/pekko/current/stream/"><strong>Pekko Stream</strong></a> 1.x :</p>
 <blockquote>
-<div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;com.typesafe.akka&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;akka-stream&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">akkaVersion</span><span class="w"></span>
-<span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-akka-stream&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
+<div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;org.apache.pekko&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;pekko-stream&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">pekkoVersion</span><span class="w"></span>
+<span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-pekko-stream&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
 </pre></div>
 </div>
 </div></blockquote>
-<p><a class="reference external" href="&lt;https://doc.akka.io/docs/akka/current/stream/"><strong>Akka Stream</strong></a> GitHub : <a class="reference external" href="https://github.com/akka/akka"><code class="docutils literal notranslate"><span class="pre">akka/akka</span></code></a>, Maven : <a class="reference external" href="https://mvnrepository.com/artifact/com.typesafe.akka/akka-stream"><code class="docutils literal notranslate"><span class="pre">com.typesafe.akka»akka-stream</span></code></a>.</p>
+<p>For Pekko 2.x, use <code class="docutils literal notranslate"><span class="pre">cps-async-connect-pekko2-stream</span></code> instead:</p>
+<blockquote>
+<div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;org.apache.pekko&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;pekko-stream&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">pekko2Version</span><span class="w"></span>
+<span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;io.github.dotty-cps-async&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;cps-async-connect-pekko2-stream&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">cpsAsyncConnectVersion</span><span class="w"></span>
+</pre></div>
+</div>
+</div></blockquote>
+<p><a class="reference external" href="https://pekko.apache.org/docs/pekko/current/stream/"><strong>Pekko Stream</strong></a> GitHub : <a class="reference external" href="https://github.com/apache/pekko"><code class="docutils literal notranslate"><span class="pre">apache/pekko</span></code></a>, Maven : <a class="reference external" href="https://mvnrepository.com/artifact/org.apache.pekko/pekko-stream"><code class="docutils literal notranslate"><span class="pre">org.apache.pekko»pekko-stream</span></code></a>.</p>
+<p>Akka Stream is supported up to cps-async-connect 1.1.4, by <code class="docutils literal notranslate"><span class="pre">cps-async-connect-akka-stream</span></code>.</p>
 </section>
 <section id="fs2-stream">
 <h3>FS2 Stream<a class="headerlink" href="#fs2-stream" title="Permalink to this heading">¶</a></h3>
-<p>Add dependency <a class="reference external" href="https://github.com/rssh/cps-async-connect#fs2-streams"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-fs2</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate Typelevel’s <a class="reference external" href="https://fs2.io/"><strong>FS2</strong></a> :</p>
+<p>Add dependency <a class="reference external" href="https://github.com/dotty-cps-async/cps-async-connect#fs2-streams"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-fs2</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code> to integrate Typelevel’s <a class="reference external" href="https://fs2.io/"><strong>FS2</strong></a> :</p>
 <blockquote>
 <div><div class="highlight-scala notranslate"><div class="highlight"><pre><span></span><span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;co.fs2&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;fs2-core&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">fs2Version</span><span class="w"></span>
 <span class="n">libraryDependencies</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s">&quot;co.fs2&quot;</span><span class="w"> </span><span class="o">%%</span><span class="w"> </span><span class="s">&quot;fs2-io&quot;</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">fs2Version</span><span class="w"></span>
@@ -135,7 +143,8 @@
 </section>
 <section id="probability-monad">
 <h3>Probability Monad<a class="headerlink" href="#probability-monad" title="Permalink to this heading">¶</a></h3>
-<p>Add dependency <a class="reference external" href="https://github.com/rssh/cps-async-connect#probability-monad"><code class="docutils literal notranslate"><span class="pre">cps-async-connect-probability-monad</span></code></a> to your <code class="docutils literal notranslate"><span class="pre">build.sbt</span></code>.</p>
+<p>The integration with <a class="reference external" href="https://github.com/jliszka/probability-monad"><code class="docutils literal notranslate"><span class="pre">jliszka/probability-monad</span></code></a> is available up to cps-async-connect 1.4.0, as <code class="docutils literal notranslate"><span class="pre">cps-async-connect-probabiliy-monad</span></code>.
+A probability monad as a module of dotty-cps-async is proposed in <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/issues/253">dotty-cps-async#253</a>.</p>
 </section>
 </section>
 <section id="typelevel-cats-effect-cps">
@@ -145,7 +154,7 @@
 </section>
 <section id="call-for-additions">
 <h2>Call for additions:<a class="headerlink" href="#call-for-additions" title="Permalink to this heading">¶</a></h2>
-<p>If you have implemented <a class="reference external" href="https://github.com/rssh/dotty-cps-async/blob/master/shared/src/main/scala/cps/CpsMonad.scala#L20"><code class="docutils literal notranslate"><span class="pre">CpsMonad</span></code></a> support for some effect stack and want to mention it here - please, send a <a class="reference external" href="https://github.com/rssh/dotty-cps-async/pulls">pull request</a> about this.</p>
+<p>If you have implemented <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/blob/master/shared/src/main/scala/cps/CpsMonad.scala#L20"><code class="docutils literal notranslate"><span class="pre">CpsMonad</span></code></a> support for some effect stack and want to mention it here - please, send a <a class="reference external" href="https://github.com/dotty-cps-async/dotty-cps-async/pulls">pull request</a> about this.</p>
 </section>
 </section>
 
@@ -165,7 +174,7 @@
 <li><a class="reference internal" href="#monix">Monix</a></li>
 <li><a class="reference internal" href="#scalaz-io">Scalaz IO</a></li>
 <li><a class="reference internal" href="#zio-and-zio-streams">ZIO and ZIO Streams</a></li>
-<li><a class="reference internal" href="#akka-stream">Akka Stream</a></li>
+<li><a class="reference internal" href="#pekko-stream">Pekko Stream</a></li>
 <li><a class="reference internal" href="#fs2-stream">FS2 Stream</a></li>
 <li><a class="reference internal" href="#probability-monad">Probability Monad</a></li>
 </ul>

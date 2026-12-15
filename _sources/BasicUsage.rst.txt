@@ -6,8 +6,6 @@ Sbt Example
 
 The current release is 1.4.2.  See `changelogs/changelog-1.4.2.md`_ for details.
 
-**Note**: 1.4.2 is not on Maven Central yet: add the repository on GitHub Pages to the resolvers, see `Repository on GitHub Pages`_.
-
 Sbt dependency:
 
  .. code-block:: scala
@@ -31,9 +29,9 @@ Since 1.4.0 the library is compiled with Scala 3.9.0, so it can be used in proje
 Repository on GitHub Pages
 --------------------------
 
-Because of the monthly publishing limit of Maven Central, 1.4.2 is published first to a Maven repository on GitHub Pages,
-https://dotty-cps-async.github.io/maven-repo/, and to Maven Central later. The artifacts are the same, signed with the same key.
-Until 1.4.2 is on Maven Central, add this repository to the resolvers of your build.
+Releases are also published to a Maven repository on GitHub Pages, https://dotty-cps-async.github.io/maven-repo/,
+with the same files as on Maven Central, signed with the same key. A release can be there first, when it can't go
+to Maven Central right away (Maven Central has a monthly publishing limit). To use it, add it to the resolvers of your build.
 
 sbt:
 

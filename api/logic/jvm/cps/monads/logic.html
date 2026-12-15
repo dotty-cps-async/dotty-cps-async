@@ -1676,13 +1676,13 @@
          </div>
         </div>
         <div>
-         <span class="groupHeader"><span t="k">extension </span>[<span t="k"></span><span data-unresolved-link="" t="t">M</span>[<span t="t">_</span>], <span t="k"></span><span data-unresolved-link="" t="t">F</span>[<span t="t">_</span>] : <span data-unresolved-link="" t="t">CpsConcurrentMonad</span>, <span t="k"></span><span data-unresolved-link="" t="t">A</span>](<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">ma</span>: <span data-unresolved-link="" t="t">M</span>[<span data-unresolved-link="" t="t">A</span>])(<span t="k">using </span><span t="k"></span><span data-unresolved-link="" t="n">m</span>: <a href="logic/CpsConcurrentLogicMonad.html" t="t">CpsConcurrentLogicMonad</a>[<span data-unresolved-link="" t="t">M</span>, <span data-unresolved-link="" t="t">F</span>])</span>
-         <div class="documentableElement" id="parOr-fffff262">
+         <span class="groupHeader"><span t="k">extension </span>[<span t="k"></span><span data-unresolved-link="" t="t">M</span>[<span t="t">_</span>], <span t="k"></span><span data-unresolved-link="" t="t">F</span>[<span t="t">_</span>], <span t="k"></span><span data-unresolved-link="" t="t">A</span>](<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">ma</span>: <span data-unresolved-link="" t="t">M</span>[<span data-unresolved-link="" t="t">A</span>])(<span t="k">using </span><span t="k"></span><span data-unresolved-link="" t="n">m</span>: <a href="logic/CpsConcurrentLogicMonad.html" t="t">CpsConcurrentLogicMonad</a>[<span data-unresolved-link="" t="t">M</span>, <span data-unresolved-link="" t="t">F</span>])(<span t="k">using </span><span t="k"></span><span data-unresolved-link="" t="n">evidence$1</span>: <span data-unresolved-link="" t="t">CpsConcurrentMonad</span>[<span data-unresolved-link="" t="t">F</span>], <span t="k"></span><span data-unresolved-link="" t="t">ExecutionContext</span>)</span>
+         <div class="documentableElement" id="toAsyncList-fffffabe">
           <div class="documentableElement-expander">
            <button class="icon-button ar show-content"></button>
            <div class="header monospace mono-medium">
             <div class="signature">
-             <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="logic.html#parOr-fffff262" t="n" class="documentableName ">parOr</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">mb</span>: <span data-unresolved-link="" t="t">M</span>[<span data-unresolved-link="" t="t">A</span>]): <span data-unresolved-link="" t="t">M</span>[<span data-unresolved-link="" t="t">A</span>]
+             <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="logic.html#toAsyncList-fffffabe" t="n" class="documentableName ">toAsyncList</a>: <span data-unresolved-link="" t="t">AsyncList</span>[<span data-unresolved-link="" t="t">F</span>, <span data-unresolved-link="" t="t">A</span>]
             </div>
            </div>
           </div>
@@ -1692,14 +1692,19 @@
             <div class="originInfo"></div>
             <div class="memberDocumentation">
              <div class="documentableBrief doc">
-              <p>parallel or.</p>
+              <p>convert M[A] to AsyncList[F,A]</p>
              </div>
              <div class="cover">
               <div class="doc">
-               <p>parallel or.</p>
+               <p>convert M[A] to AsyncList[F,A]</p>
               </div>
               <h2 class="h200">Attributes</h2>
-              <dl class="attributes attributes-small"></dl>
+              <dl class="attributes attributes-small">
+               <dt class="body-small">Returns</dt>
+               <dd class="body-medium">
+                <p>AsyncList[F,A]</p>
+               </dd>
+              </dl>
              </div>
             </div>
            </div>
@@ -1756,13 +1761,13 @@
          </div>
         </div>
         <div>
-         <span class="groupHeader"><span t="k">extension </span>[<span t="k"></span><span data-unresolved-link="" t="t">M</span>[<span t="t">_</span>], <span t="k"></span><span data-unresolved-link="" t="t">F</span>[<span t="t">_</span>], <span t="k"></span><span data-unresolved-link="" t="t">A</span>](<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">ma</span>: <span data-unresolved-link="" t="t">M</span>[<span data-unresolved-link="" t="t">A</span>])(<span t="k">using </span><span t="k"></span><span data-unresolved-link="" t="n">m</span>: <a href="logic/CpsConcurrentLogicMonad.html" t="t">CpsConcurrentLogicMonad</a>[<span data-unresolved-link="" t="t">M</span>, <span data-unresolved-link="" t="t">F</span>])(<span t="k">using </span><span t="k"></span><span data-unresolved-link="" t="n">evidence$1</span>: <span data-unresolved-link="" t="t">CpsConcurrentMonad</span>[<span data-unresolved-link="" t="t">F</span>], <span t="k"></span><span data-unresolved-link="" t="t">ExecutionContext</span>)</span>
-         <div class="documentableElement" id="toAsyncList-fffffabe">
+         <span class="groupHeader"><span t="k">extension </span>[<span t="k"></span><span data-unresolved-link="" t="t">M</span>[<span t="t">_</span>], <span t="k"></span><span data-unresolved-link="" t="t">F</span>[<span t="t">_</span>] : <span data-unresolved-link="" t="t">CpsConcurrentMonad</span>, <span t="k"></span><span data-unresolved-link="" t="t">A</span>](<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">ma</span>: <span data-unresolved-link="" t="t">M</span>[<span data-unresolved-link="" t="t">A</span>])(<span t="k">using </span><span t="k"></span><span data-unresolved-link="" t="n">m</span>: <a href="logic/CpsConcurrentLogicMonad.html" t="t">CpsConcurrentLogicMonad</a>[<span data-unresolved-link="" t="t">M</span>, <span data-unresolved-link="" t="t">F</span>])</span>
+         <div class="documentableElement" id="parOr-fffff262">
           <div class="documentableElement-expander">
            <button class="icon-button ar show-content"></button>
            <div class="header monospace mono-medium">
             <div class="signature">
-             <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="logic.html#toAsyncList-fffffabe" t="n" class="documentableName ">toAsyncList</a>: <span data-unresolved-link="" t="t">AsyncList</span>[<span data-unresolved-link="" t="t">F</span>, <span data-unresolved-link="" t="t">A</span>]
+             <span class="modifiers"></span><span class="kind"><span t="k">def </span></span><a href="logic.html#parOr-fffff262" t="n" class="documentableName ">parOr</a>(<span t="k"></span><span t="k"></span><span data-unresolved-link="" t="n">mb</span>: <span data-unresolved-link="" t="t">M</span>[<span data-unresolved-link="" t="t">A</span>]): <span data-unresolved-link="" t="t">M</span>[<span data-unresolved-link="" t="t">A</span>]
             </div>
            </div>
           </div>
@@ -1772,19 +1777,14 @@
             <div class="originInfo"></div>
             <div class="memberDocumentation">
              <div class="documentableBrief doc">
-              <p>convert M[A] to AsyncList[F,A]</p>
+              <p>parallel or.</p>
              </div>
              <div class="cover">
               <div class="doc">
-               <p>convert M[A] to AsyncList[F,A]</p>
+               <p>parallel or.</p>
               </div>
               <h2 class="h200">Attributes</h2>
-              <dl class="attributes attributes-small">
-               <dt class="body-small">Returns</dt>
-               <dd class="body-medium">
-                <p>AsyncList[F,A]</p>
-               </dd>
-              </dl>
+              <dl class="attributes attributes-small"></dl>
              </div>
             </div>
            </div>
