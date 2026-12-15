@@ -58,7 +58,33 @@ Publish new release:
    `supportedScalaVersions`. `sbt sonaUpload` instead of `sonaRelease` uploads without
    releasing: the deployment is then published from the Central Portal.
 
-3. Commit the version, tag it, and create the GitHub release with the changelog:
+   Before `sonaRelease`, compare the staged jars with the previous release: sbt 2 may
+   package outputs restored from its cache (`~/Library/Caches/sbt/v2`, not removed by
+   `clean`), and a corrupted cached output went into the 1.4.1 compiler plugin for 3.9.0
+   (41 MB instead of 1.2 MB). Jar sizes and entry counts should be close to the previous ones:
+   ```
+   find target/sona-staging -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' \
+     -exec sh -c 'printf "%10s %6s  %s\n" $(stat -f %z "$1") $(unzip -Z1 "$1" | wc -l) "${1##*/}"' _ {} \;
+   ```
+
+3. Copy the release to the Maven repository on GitHub Pages,
+   https://dotty-cps-async.github.io/maven-repo/ (repository `dotty-cps-async/maven-repo`):
+   the same files as on Maven Central.
+   ```
+   gh repo clone dotty-cps-async/maven-repo   # once
+   cd maven-repo
+   ./add-release.sh <dotty-cps-async>/target/sona-staging
+   git add io && git commit -m "dotty-cps-async <version>" && git push
+   ```
+   `add-release.sh` copies the staged files, writes `maven-metadata.xml` for each artifact,
+   never replaces a file already there and refuses `-SNAPSHOT` versions.
+
+   When Maven Central can't take the release right away (its monthly publishing limit),
+   this step can go first: keep `target/sona-staging` and run `sonaRelease` on the same
+   files later, without rebuilding, with `sbt 'set ThisBuild / version := "<version>"; sonaRelease'`
+   if `build.sbt` already has the next `-SNAPSHOT` version.
+
+4. Commit the version, tag it, and create the GitHub release with the changelog:
    ```
    git commit -m "<version>" build.sbt docs/changelogs/changelog-<version>.md
    git tag -a <version> -m "Release <version>"
@@ -66,4 +92,4 @@ Publish new release:
    gh release create <version> --title <version> --notes-file docs/changelogs/changelog-<version>.md
    ```
 
-4. Set `ThisBuild / version` to the next `-SNAPSHOT` version, commit and push.
+5. Set `ThisBuild / version` to the next `-SNAPSHOT` version, commit and push.
