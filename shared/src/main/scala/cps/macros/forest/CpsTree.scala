@@ -691,9 +691,15 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
     def appendFinal(next: CpsTree): CpsTree =
       copy(nested = nested.appendFinal(next))
 
-    override def otpe: TypeRepr = nested.otpe
+    /** The types are used outside the block with the val (e.g. in an outer `map`), so they can't refer to it: `q.T` with
+      * `val q: O.type` is `O.T`.
+      */
+    private def avoidVal(tpe: TypeRepr): TypeRepr =
+      tpe.substituteTypes(List(valDef.symbol), List(valDef.tpt.tpe))
 
-    override def rtpe: TypeRepr = nested.rtpe
+    override def otpe: TypeRepr = avoidVal(nested.otpe)
+
+    override def rtpe: TypeRepr = avoidVal(nested.rtpe)
 
     override def castOtpe(ntpe: TypeRepr): CpsTree =
       copy(nested = nested.castOtpe(ntpe))
