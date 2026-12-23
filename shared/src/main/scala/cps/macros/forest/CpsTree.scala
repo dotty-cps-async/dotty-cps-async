@@ -452,8 +452,8 @@ trait CpsTreeScope[F[_], CT, CC <: CpsMonadContext[F]] {
     def owner: Symbol = prev.owner
 
     override def monadMap(f: Term => Term, ntpe: TypeRepr): CpsTree =
-      // this.map(f) = prev.flatMap(opm).map(f) = prev.flr(opm*f)
-      FlatMappedCpsTree(prev, t => f(opm(t)), ntpe)
+      // this.map(f) = prev.flatMap(opm).map(f): the result of opm is F[otpe], so f can't be composed with it
+      MappedCpsTree(this, f, ntpe)
 
     override def monadFlatMap(f: Term => Term, ntpe: TypeRepr): CpsTree =
       // this.flatMap(f) = prev.flatMap(opm).flatMap(f)
